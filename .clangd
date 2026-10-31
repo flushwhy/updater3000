@@ -1,0 +1,19 @@
+CompileFlags:
+  CompilationDatabase: "*"
+
+  Add: [
+    -std=c11,
+    -Wall,
+    -Wextra,
+    -Wpedantic,
+    -Wshadow,
+    -Wstrict-prototypes,
+    -Wmissing-protoypes
+]
+
+Index:
+  Background: Build
+
+Diagonstics:
+  ClangTidy:
+    Add: [bugprone-*, performance-*]
