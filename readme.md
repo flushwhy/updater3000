@@ -187,3 +187,7 @@ Expected output:
 - TLS certificate verification is enforced on all downloads. Redirects are followed up to a maximum of 5 hops.
 - Partial downloads are deleted automatically on failure so a corrupt file is never left on disk for the script to act on.
 - There is no rollback protection. If you need to prevent downgrade attacks, embed a minimum version number in your signed payload and check it in `config.lua` before applying.
+
+## Design direction
+
+The intended evolution is a reusable, opinionated client-side updater library embedded by each application—not a hosted updater service. See [docs/project-direction.md](docs/project-direction.md) for the architecture, security requirements, deployment model, API direction, current gaps, and implementation plan.
