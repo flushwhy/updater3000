@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/theupdateframework/go-tuf/v2/metadata"
 )
 
 type TargetQuery struct {
@@ -42,9 +44,12 @@ func (c *Client) FindTarget(query TargetQuery) (Target, error) {
 	if err := c.refreshLocked(); err != nil {
 		return Target{}, err
 	}
+	return selectTarget(c.client.GetTopLevelTargets(), query)
+}
 
+func selectTarget(targets map[string]*metadata.TargetFiles, query TargetQuery) (Target, error) {
 	var match Target
-	return selectTarget(c.client.GetTopLevelTargets(), query)\n}\n\nfunc selectTarget(targets map[string]*metadata.TargetFiles, query TargetQuery) (Target, error) {\n\tvar match Target\n\tfor name, info := range targets {
+	for name, info := range targets {
 		if info == nil || info.Custom == nil {
 			continue
 		}
