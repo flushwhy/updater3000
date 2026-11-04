@@ -10,7 +10,7 @@ The Go package currently provides:
 
 - A TUF client initialized from a trusted root supplied by the host application.
 - HTTPS-only metadata and target repositories.
-- Authenticated target length/hash verification through go-tuf.
+- Authenticated target length/hash verification through go-tuf, with a configurable 512 MiB default target limit.
 - A private local metadata and verified-target cache.
 - Explicit errors for invalid repository URLs and unsafe target names.
 
