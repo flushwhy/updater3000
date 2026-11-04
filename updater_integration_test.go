@@ -4,7 +4,7 @@ import (
 	"crypto"
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/sha256"
+	"crypto/sha256"\n\t"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path"
@@ -24,7 +24,7 @@ type testRepository struct {
 	target     []byte
 }
 
-func newTestRepository(t *testing.T, targetName string, target []byte) *testRepository {
+func newTestRepository(t *testing.T, targetName string, target []byte, custom ...json.RawMessage) *testRepository {
 	t.Helper()
 	expires := time.Now().UTC().Add(24 * time.Hour)
 
@@ -230,5 +230,24 @@ func TestTUFRejectsTamperedTargetBeforeReplacingLiveFile(t *testing.T) {
 	}
 	if string(got) != "previous version" {
 		t.Fatalf("live file changed after failed verification: %q", got)
+	}
+}
+
+func TestFindTargetUsesSignedTUFCustomMetadata(t *testing.T) {
+	const targetName = "windows/x86_64/MyApp.exe"
+	custom := json.RawMessage(`{"product":"my-app","channel":"stable","version":"1.2.3","platform":"windows","architecture":"amd64"}`)
+	repo := newTestRepository(t, targetName, []byte("trusted payload"), custom)
+	client, _, closeServer := testClient(t, repo)
+	defer closeServer()
+
+	got, err := client.FindTarget(TargetQuery{
+		Product: "my-app", Channel: "stable", Version: "1.2.3",
+		Platform: "windows", Architecture: "amd64",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != targetName || got.Version != "1.2.3" {
+		t.Fatalf("selected target = %+v", got)
 	}
 }
