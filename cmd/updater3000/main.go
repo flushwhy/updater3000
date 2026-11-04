@@ -69,7 +69,6 @@ func lookup(id uint64) *instance {
 func withInstance(id uint64, action func(*instance) error) C.int {
 	inst := lookup(id)
 	if inst == nil {
-		setCreateError(errors.New("invalid updater handle"))
 		return 0
 	}
 
