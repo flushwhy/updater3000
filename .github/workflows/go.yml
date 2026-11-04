@@ -67,6 +67,15 @@ jobs:
         run: mkdir -p dist
         if: runner.os != 'Windows'
       - run: go build -buildmode=c-shared -o ${{ matrix.output }} ./cmd/updater3000
+      - name: Build C reference host (Windows)
+        if: runner.os == 'Windows'
+        run: gcc -std=c11 -Wall -Wextra -I include tools/reference_host.c -o dist/updater3000-reference-host.exe
+      - name: Build C reference host (Linux)
+        if: runner.os == 'Linux'
+        run: cc -std=c11 -Wall -Wextra -I include tools/reference_host.c -ldl -o dist/updater3000-reference-host
+      - name: Build C reference host (macOS)
+        if: runner.os == 'macOS'
+        run: cc -std=c11 -Wall -Wextra -I include tools/reference_host.c -o dist/updater3000-reference-host
       - name: Build Windows restart helper
         if: runner.os == 'Windows'
         run: go build -o dist/updater3000-helper.exe ./cmd/updater3000-helper
@@ -74,6 +83,10 @@ jobs:
         with:
           name: updater3000-${{ runner.os }}
           path: ${{ matrix.output }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater3000-reference-host-${{ runner.os }}
+          path: dist/updater3000-reference-host*
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:
