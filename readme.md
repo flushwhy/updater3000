@@ -2,21 +2,19 @@
 
 updater3000 is a reusable client-side update library. It is designed to be embedded by applications rather than operated as a hosted update service.
 
-The new core is written in Go and uses [The Update Framework (TUF)](https://theupdateframework.io/) for authenticated update metadata, root rotation, delegated signing roles, metadata expiry, and target verification. updater3000 handles the application-facing update lifecycle and safe installation.
+The project is moving from its original Windows-only C/Lua prototype to a Go core built on [The Update Framework (TUF)](https://theupdateframework.io/). TUF handles authenticated update metadata, root rotation, delegated signing roles, metadata expiry, and target verification. updater3000 will own the application-facing update lifecycle and safe installation.
 
 ## Current implementation
 
-- TUF client initialized from a trusted root supplied by the host application.
-- HTTPS-only metadata and target repositories, bounded requests, and HTTPS-only redirects.
+The Go package currently provides:
+
+- A TUF client initialized from a trusted root supplied by the host application.
+- HTTPS-only metadata and target repositories.
 - Authenticated target length/hash verification through go-tuf, with a configurable 512 MiB default target limit.
-- Private local metadata and verified-target caches.
-- Safe installation into an application-owned directory using Go's traversal-resistant `os.Root` filesystem APIs.
-- Staging in the destination directory before replacement; existing regular-file permissions are preserved.
-- Unsafe relative paths, reserved Windows names, symlink escapes, non-regular destinations, and empty payloads are rejected.
+- A private local metadata and verified-target cache.
+- Explicit errors for invalid repository URLs and unsafe target names.
 
-The installation operation replaces one verified target file. It does not yet extract archives, update package-manager-owned installations, or restart an application when Windows has a loaded executable or DLL locked. Those are separate beta milestones.
-
-The original C/Lua DLL is a prototype and is not the new core. A stable C ABI is still planned.
+It does **not** install files yet. Downloaded targets are verified and cached; a later layer will stage and apply them safely. The existing C/Lua DLL is a prototype and is not the new core.
 
 ## Go API
 
@@ -27,7 +25,7 @@ import (
     "log"
     "os"
 
-    updater "github.com/flushwhy/updater3000"
+    "github.com/flushwhy/updater3000"
 )
 
 func main() {
@@ -50,13 +48,11 @@ func main() {
         log.Fatal(err)
     }
 
-    if err := client.InstallTarget(
-        "windows/x86_64/my-app.exe",
-        "./my-app",
-        "my-app.exe",
-    ); err != nil {
+    artifact, err := client.DownloadTarget("windows/x86_64/my-app.zip")
+    if err != nil {
         log.Fatal(err)
     }
+    _ = artifact // verified bytes; installation is intentionally separate
 }
 ```
 
@@ -81,7 +77,7 @@ The Go core is tested on Windows, Linux, and macOS in GitHub Actions. The legacy
 2. Stable C ABI for embedding the core from C, C++, Odin, and other FFI-capable languages.
 3. Safe staging and replacement of executables and shared libraries in application-owned install roots.
 4. Interrupted-update recovery and a documented Windows locked-file handoff.
-5. Archive updates, package-manager detection/delegation, and reference host integrations.
-6. A repeatable TUF repository fixture, release packaging, and a tested platform/install-mode support matrix.
+5. A small reference host and a repeatable TUF repository fixture.
+6. Release packaging and a tested platform/install-mode support matrix.
 
 Package-manager-owned installations will delegate to their package manager rather than overwrite managed files. GitHub Releases, Gumroad, and generic HTTPS are release sources; none of them replaces TUF's artifact trust checks.
