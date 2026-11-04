@@ -42,7 +42,7 @@ func TestInstallVerifiedFileRejectsEmptyPayload(t *testing.T) {
 	if err := installVerifiedFile(t.TempDir(), "empty.dll", nil); err == nil { t.Fatal("expected empty payload to be rejected") }
 }
 
-func writeTestTransaction(t *testing.T, rootPath, state string) (*os.Root, string, string, string) {
+func writeTestTransaction(t *testing.T, rootPath string) (*os.Root, string, string, string) {
 	t.Helper()
 	root, err := os.OpenRoot(rootPath); if err != nil { t.Fatal(err) }
 	stage := ".app.exe.updater-0123456789abcdef01234567.tmp"
@@ -58,7 +58,7 @@ func TestRecoverInterruptedReplacementRestoresOldFile(t *testing.T) {
 	stage, backup := ".app.exe.updater-0123456789abcdef01234567.tmp", ".app.exe.updater-0123456789abcdef01234567.bak"
 	if err := os.WriteFile(filepath.Join(dir, backup), []byte("old"), 0600); err != nil { t.Fatal(err) }
 	if err := os.WriteFile(filepath.Join(dir, stage), []byte("new"), 0600); err != nil { t.Fatal(err) }
-	root, stage, backup, journal := writeTestTransaction(t, dir, "")
+	root, stage, backup, journal := writeTestTransaction(t, dir)
 	defer root.Close()
 	if err := recoverTransactions(root, ".", "app.exe"); err != nil { t.Fatal(err) }
 	got, err := os.ReadFile(filepath.Join(dir, "app.exe")); if err != nil { t.Fatal(err) }
@@ -98,4 +98,18 @@ func TestRecoverRejectsAmbiguousTransaction(t *testing.T) {
 	} { if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil { t.Fatal(err) } }
 	root, _, _, _ := writeTestTransaction(t, dir, ""); defer root.Close()
 	if err := recoverTransactions(root, ".", "app.exe"); err == nil { t.Fatal("expected ambiguous transaction to fail closed") }
+}
+
+func TestRecoverJournalCreatedBeforeStaging(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil { t.Fatal(err) }
+	defer root.Close()
+	stage := ".new.exe.updater-0123456789abcdef01234567.tmp"
+	backup := ".new.exe.updater-0123456789abcdef01234567.bak"
+	journal := ".new.exe.updater-0123456789abcdef01234567.txn"
+	tx := fileTransaction{destination:"new.exe", staged:stage, backup:backup, hadOld:false}
+	if err := writeTransactionJournal(root, ".", journal, tx); err != nil { t.Fatal(err) }
+	if err := recoverTransactions(root, ".", "new.exe"); err != nil { t.Fatal(err) }
+	if _, err := os.Stat(filepath.Join(dir, journal)); !os.IsNotExist(err) { t.Fatalf("journal remains: %v", err) }
 }
