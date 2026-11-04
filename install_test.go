@@ -71,7 +71,7 @@ func TestRecoverCommittedReplacementKeepsNewFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "app.exe"), []byte("new"), 0600); err != nil { t.Fatal(err) }
 	backup := ".app.exe.updater-0123456789abcdef01234567.bak"
 	if err := os.WriteFile(filepath.Join(dir, backup), []byte("old"), 0600); err != nil { t.Fatal(err) }
-	root, _, _, _ := writeTestTransaction(t, dir, ""); defer root.Close()
+	root, _, _, _ := writeTestTransaction(t, dir); defer root.Close()
 	if err := recoverTransactions(root, ".", "app.exe"); err != nil { t.Fatal(err) }
 	got, err := os.ReadFile(filepath.Join(dir, "app.exe")); if err != nil { t.Fatal(err) }
 	if string(got) != "new" { t.Fatalf("recovered file = %q", got) }
@@ -83,7 +83,7 @@ func TestRecoverBeforeOldFileMoveKeepsOldFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "app.exe"), []byte("old"), 0600); err != nil { t.Fatal(err) }
 	stage := ".app.exe.updater-0123456789abcdef01234567.tmp"
 	if err := os.WriteFile(filepath.Join(dir, stage), []byte("new"), 0600); err != nil { t.Fatal(err) }
-	root, _, _, _ := writeTestTransaction(t, dir, ""); defer root.Close()
+	root, _, _, _ := writeTestTransaction(t, dir); defer root.Close()
 	if err := recoverTransactions(root, ".", "app.exe"); err != nil { t.Fatal(err) }
 	got, err := os.ReadFile(filepath.Join(dir, "app.exe")); if err != nil { t.Fatal(err) }
 	if string(got) != "old" { t.Fatalf("recovered file = %q", got) }
@@ -96,7 +96,7 @@ func TestRecoverRejectsAmbiguousTransaction(t *testing.T) {
 		".app.exe.updater-0123456789abcdef01234567.tmp":"new",
 		".app.exe.updater-0123456789abcdef01234567.bak":"old",
 	} { if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil { t.Fatal(err) } }
-	root, _, _, _ := writeTestTransaction(t, dir, ""); defer root.Close()
+	root, _, _, _ := writeTestTransaction(t, dir); defer root.Close()
 	if err := recoverTransactions(root, ".", "app.exe"); err == nil { t.Fatal("expected ambiguous transaction to fail closed") }
 }
 
