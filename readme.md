@@ -130,6 +130,16 @@ updater_destroy(handle);
 
 Calls on the same handle are serialized. `updater_install_target_after_exit` returns once the helper starts; the replacement completes after the host process exits.
 
+## C reference host
+
+`tools/reference_host.c` is a small cross-platform example that loads the shared library dynamically, selects an exact signed target, and installs it. It accepts an optional helper path for Windows locked-file replacement.
+
+```sh
+updater3000-reference-host <library> <metadata-url> <targets-url|-> <trusted-root> <state-dir> <product> <channel> <version> <platform> <architecture> <install-root> <destination> [helper-path]
+```
+
+The host is built by CI for Windows, Linux, and macOS. Supply a real TUF repository and a trusted root provisioned by your application; the example does not create signing keys or weaken trust checks.
+
 ## Build and test
 
 Requires Go 1.25 or newer. Building the C shared library also requires a C compiler (MinGW-w64 GCC on Windows).
