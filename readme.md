@@ -107,7 +107,7 @@ updater_destroy(handle);
 - `updater_last_error_code` returns an `updater_error_code` value (`INVALID_ARGUMENT`, `IO`, `INITIALIZATION`, `INVALID_HANDLE`, `METADATA`, or `INSTALL`). The message string retains the detailed cause.
 - `updater_destroy` releases the context.
 
-All operations are synchronous. Calls on the same handle are serialized.
+Calls on the same handle are serialized. `updater_install_target_after_exit` returns once the helper starts; the replacement completes after the host process exits.
 
 ## Build and test
 
