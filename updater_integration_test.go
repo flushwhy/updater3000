@@ -4,7 +4,8 @@ import (
 	"crypto"
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/sha256"\n\t"encoding/json"
+	"crypto/sha256"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path"
@@ -60,10 +61,14 @@ func newTestRepository(t *testing.T, targetName string, target []byte, custom ..
 
 	sum := sha256.Sum256(target)
 	targets := metadata.Targets(expires)
-	targets.Signed.Targets[targetName] = &metadata.TargetFiles{
+	targetInfo := &metadata.TargetFiles{
 		Length: int64(len(target)),
 		Hashes: metadata.Hashes{"sha256": metadata.HexBytes(sum[:])},
 	}
+	if len(custom) > 0 {
+		targetInfo.Custom = &custom[0]
+	}
+	targets.Signed.Targets[targetName] = targetInfo
 	signMetadata(t, targets, targetKey)
 	targetsBytes, err := targets.ToBytes(false)
 	if err != nil {
