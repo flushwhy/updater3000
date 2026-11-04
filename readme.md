@@ -9,7 +9,7 @@ The core is written in Go and uses [The Update Framework (TUF)](https://theupdat
 - TUF client initialized from a trusted root supplied by the host application.
 - HTTPS-only metadata and target repositories, bounded requests, and HTTPS-only redirects.
 - Authenticated target length/hash verification through go-tuf, with a configurable 512 MiB default target limit.
-- Private local metadata and verified-target caches.
+- Local metadata and verified-target caches (0700 directory permissions on POSIX).
 - Safe installation into an application-owned directory using Go's traversal-resistant `os.Root` filesystem APIs.
 - Staging in the destination directory before replacement; existing regular-file permissions are preserved.
 - Unsafe relative paths, reserved Windows names, symlink escapes, non-regular destinations, and empty payloads are rejected.
