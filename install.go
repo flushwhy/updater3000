@@ -16,6 +16,9 @@ import (
 // the complete target has passed TUF verification and has been written to a
 // temporary file in the destination directory.
 func (c *Client) InstallTarget(targetName, installRoot, destination string) error {
+	c.installMu.Lock()
+	defer c.installMu.Unlock()
+
 	if err := validateDestination(destination); err != nil {
 		return err
 	}
