@@ -39,6 +39,18 @@ UPDATER3000_API updater_handle updater_create(
     const char *state_dir
 );
 
+/* Returns a newly allocated TUF target name, or NULL on failure.
+   Match fields are exact and come from signed target custom metadata.
+   Free the returned name with updater_free_string. */
+UPDATER3000_API char *updater_find_target(
+    updater_handle handle,
+    const char *product,
+    const char *channel,
+    const char *version,
+    const char *platform,
+    const char *architecture
+);
+
 /* Returns 1 on success and 0 on failure. */
 UPDATER3000_API int updater_refresh(updater_handle handle);
 
