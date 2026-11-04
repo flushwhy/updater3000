@@ -45,6 +45,10 @@ type Client struct {
 
 // New creates a client using a pinned initial TUF root.
 func New(config Config) (*Client, error) {
+	return newClient(config, nil)
+}
+
+func newClient(config Config, transport http.RoundTripper) (*Client, error) {
 	if err := validateHTTPSURL(config.MetadataURL); err != nil {
 		return nil, fmt.Errorf("metadata URL: %w", err)
 	}
@@ -93,7 +97,8 @@ func New(config Config) (*Client, error) {
 		timeout = defaultHTTPTimeout
 	}
 	httpClient := &http.Client{
-		Timeout: timeout,
+		Timeout:   timeout,
+		Transport: transport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 5 {
 				return errors.New("too many redirects")
