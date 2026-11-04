@@ -37,6 +37,7 @@ type Config struct {
 // Client verifies repository metadata and target files using TUF.
 type Client struct {
 	mu               sync.Mutex
+	installMu        sync.Mutex
 	client           *tufupdater.Updater
 	refreshAttempted bool
 	refreshSucceeded bool
