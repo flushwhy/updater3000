@@ -39,6 +39,7 @@ type Client struct {
 	mu               sync.Mutex
 	client           *tufupdater.Updater
 	refreshAttempted bool
+	refreshSucceeded bool
 	maxTargetSize    int64
 }
 
@@ -119,14 +120,21 @@ func New(config Config) (*Client, error) {
 func (c *Client) Refresh() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.refreshLocked()
+}
 
+func (c *Client) refreshLocked() error {
 	if c.refreshAttempted {
-		return errors.New("metadata refresh already attempted; create a new client")
+		if c.refreshSucceeded {
+			return nil
+		}
+		return errors.New("metadata refresh failed; create a new client before retrying")
 	}
 	c.refreshAttempted = true
 	if err := c.client.Refresh(); err != nil {
 		return fmt.Errorf("refresh TUF metadata: %w", err)
 	}
+	c.refreshSucceeded = true
 	return nil
 }
 
@@ -141,6 +149,9 @@ func (c *Client) DownloadTarget(name string) ([]byte, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	if err := c.refreshLocked(); err != nil {
+		return nil, err
+	}
 	info, err := c.client.GetTargetInfo(name)
 	if err != nil {
 		return nil, fmt.Errorf("find target %q: %w", name, err)
