@@ -1,193 +1,83 @@
 # updater3000
 
-A lightweight, secure auto-updater DLL written in C. The host application calls a single export, which runs a Lua script that drives the update logic — downloading files, verifying Ed25519 signatures, and applying updates. The cryptographic layer is handled by [Monocypher](https://monocypher.org/), a small, audited C crypto library.
+updater3000 is a reusable client-side update library. It is designed to be embedded by applications rather than operated as a hosted update service.
 
-## How it works
+The project is moving from its original Windows-only C/Lua prototype to a Go core built on [The Update Framework (TUF)](https://theupdateframework.io/). TUF handles authenticated update metadata, root rotation, delegated signing roles, metadata expiry, and target verification. updater3000 will own the application-facing update lifecycle and safe installation.
 
-```
-host app
-  └── updater_init("config.lua")
-        ├── verify config.lua signature        (release builds only)
-        ├── init LuaJIT VM (sandboxed)
-        └── run config.lua
-              ├── updater.download(url, path)
-              ├── updater.verify_signature(file, sig)
-              └── apply update
-```
+## Current implementation
 
-The Lua script is the only thing you need to change between releases. The DLL exposes two functions to Lua and nothing else.
+The Go package currently provides:
 
-## Project structure
+- A TUF client initialized from a trusted root supplied by the host application.
+- HTTPS-only metadata and target repositories.
+- Authenticated target length/hash verification through go-tuf.
+- A private local metadata and verified-target cache.
+- Explicit errors for invalid repository URLs and unsafe target names.
 
-```
-updater3000/
-├── src/
-│   ├── main.c                  # DLL entry point (updater_init export)
-│   ├── lua_manger.c            # LuaJIT VM setup and sandboxing
-│   ├── verify.c                # Ed25519 signature verification
-│   ├── download.c              # libcurl file download
-│   ├── monocypher.c            # Monocypher crypto
-│   └── monocypher-ed25519.c    # Ed25519 (SHA-512 variant)
-├── include/
-│   ├── flushlua.h              # Shared Lua includes, PUB_KEY definition
-│   ├── lua_manger.h            # VM interface
-│   ├── monocypher.h
-│   └── monocypher-ed25519.h
-├── tools/
-│   ├── keygen.c                # Dev tool: generate Ed25519 keypair
-│   ├── signer.c                # Dev tool: sign a file
-│   └── test_host.c             # Test harness: loads DLL and runs tests
-├── config.lua                  # Update script (customise this)
-└── xmake.lua                   # Build configuration
-```
+It does **not** install files yet. Downloaded targets are verified and cached; a later layer will stage and apply them safely. The existing C/Lua DLL is a prototype and is not the new core.
 
-## Building
+## Go API
 
-### Requirements
+```go
+package main
 
-- [xmake](https://xmake.io)
-- MSVC (Visual Studio 2019 or later)
-- Git (for xmake package resolution)
+import (
+    "log"
+    "os"
 
-### First time setup
+    "github.com/flushwhy/updater3000"
+)
 
-Install dependencies:
+func main() {
+    root, err := os.ReadFile("trusted-root.json")
+    if err != nil {
+        log.Fatal(err)
+    }
 
-```powershell
-xmake require --yes luajit
-xmake require --yes libcurl
+    client, err := updater.New(updater.Config{
+        MetadataURL: "https://updates.example.com/metadata",
+        TargetsURL:  "https://updates.example.com/targets",
+        TrustedRoot: root,
+        StateDir:    "./update-state",
+    })
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    if err := client.Refresh(); err != nil {
+        log.Fatal(err)
+    }
+
+    artifact, err := client.DownloadTarget("windows/x86_64/my-app.zip")
+    if err != nil {
+        log.Fatal(err)
+    }
+    _ = artifact // verified bytes; installation is intentionally separate
+}
 ```
 
-Generate a keypair:
+The initial root is a trust anchor. Provision it with the application through a trusted installation channel. Do not download an initial root and trust it on first use.
 
-```powershell
-xmake build keygen
-xmake run keygen
+A client instance performs one metadata refresh. Create a new client for a later update check, using the application's provisioned initial root and the same private state directory.
+
+## Build and test
+
+Requires Go 1.25 or newer.
+
+```sh
+go test ./...
+go vet ./...
 ```
 
-This prints a `PUBLIC_KEY` and `SECRET_KEY`. Copy the `PUBLIC_KEY` value into `xmake.lua`:
+The Go core is tested on Windows, Linux, and macOS in GitHub Actions. The legacy C/Lua prototype still uses xmake and LuaJIT; it is not part of the Go core test suite.
 
-```lua
-local pub_key = "YOUR_64_CHAR_HEX_HERE"
-```
+## Planned beta scope
 
-Keep the `SECRET_KEY` private. Never commit it. Use it only to sign release files.
+1. TUF-backed update discovery and verified artifact retrieval.
+2. Stable C ABI for embedding the core from C, C++, Odin, and other FFI-capable languages.
+3. Safe staging and replacement of executables and shared libraries in application-owned install roots.
+4. Interrupted-update recovery and a documented Windows locked-file handoff.
+5. A small reference host and a repeatable TUF repository fixture.
+6. Release packaging and a tested platform/install-mode support matrix.
 
-### Release build
-
-```powershell
-xmake f -m release
-xmake build
-```
-
-Output: `build/windows/x64/release/updater3000.dll`
-
-### Debug build
-
-In debug mode, script signature verification is skipped so you can run unsigned Lua scripts during development.
-
-```powershell
-xmake f -m debug
-xmake build
-```
-
-## Signing a release
-
-Sign your update payload and Lua script before shipping:
-
-```powershell
-xmake run signer path\to\update.dat <SECRET_KEY>
-xmake run signer config.lua <SECRET_KEY>
-```
-
-Each produces a `.sig` file alongside the original. Ship both the file and its `.sig`.
-
-To avoid the secret key appearing in your shell history, pass it via environment variable instead:
-
-```powershell
-$env:SECRET_KEY = "your_128_char_hex_secret_key"
-xmake run signer path\to\update.dat $env:SECRET_KEY
-```
-
-## Lua API
-
-The DLL exposes one global table to the Lua script: `updater`.
-
-### `updater.download(url, path)`
-
-Downloads a file from `url` and saves it to `path`. Returns `true` on success, `false` on failure. Partial files are deleted on failure.
-
-```lua
-local ok = updater.download("https://example.com/update.dat", "update.dat")
-if not ok then
-    print("Download failed")
-    return
-end
-```
-
-### `updater.verify_signature(file, sig_file)`
-
-Verifies the Ed25519 signature of `file` against `sig_file` using the public key baked into the DLL at compile time. Returns `true` if valid, `false` otherwise.
-
-```lua
-local ok = updater.verify_signature("update.dat", "update.dat.sig")
-if not ok then
-    print("Signature invalid — aborting")
-    return
-end
-```
-
-Always verify before applying an update. Never apply a file that hasn't passed verification.
-
-## Sandbox
-
-The Lua VM is restricted to a safe subset of the standard library. The following are available:
-
-- `string` — string manipulation
-- `table` — table utilities  
-- `math` — math functions
-- `print`, `ipairs`, `pairs`, `type`, `tostring`, `tonumber` — basic builtins
-
-The following are explicitly blocked:
-
-- `os` — no shell execution
-- `io` — no direct file access
-- `dofile`, `loadfile`, `load`, `loadstring` — no dynamic code loading
-- `require` — no loading of external modules
-- `debug` — no debug introspection
-
-## Testing
-
-Copy your signed test files to the debug build output folder, then run:
-
-```powershell
-xmake f -m debug
-xmake build
-copy dummy.dat build\windows\x64\debug\
-copy dummy.dat.sig build\windows\x64\debug\
-xmake run test_host
-```
-
-Expected output:
-
-```
-=== updater3000 test host ===
-[test] bad script path -> PASS
-[test] sandbox blocks os.execute -> PASS
-[test] download file -> PASS
-[test] verify valid signature -> PASS
-[test] verify tampered file -> PASS
-5/5 tests passed
-```
-
-## Security notes
-
-- The public key is baked into the DLL at compile time via `-DPUB_KEY`. There is no key file that can be swapped at runtime.
-- In release builds, `config.lua` itself must be signed. The DLL will refuse to run an unsigned script.
-- TLS certificate verification is enforced on all downloads. Redirects are followed up to a maximum of 5 hops.
-- Partial downloads are deleted automatically on failure so a corrupt file is never left on disk for the script to act on.
-- There is no rollback protection. If you need to prevent downgrade attacks, embed a minimum version number in your signed payload and check it in `config.lua` before applying.
-
-## Design direction
-
-The intended evolution is a reusable, opinionated client-side updater library embedded by each application—not a hosted updater service. See [docs/project-direction.md](docs/project-direction.md) for the architecture, security requirements, deployment model, API direction, current gaps, and implementation plan.
+Package-manager-owned installations will delegate to their package manager rather than overwrite managed files. GitHub Releases, Gumroad, and generic HTTPS are release sources; none of them replaces TUF's artifact trust checks.
