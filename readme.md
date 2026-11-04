@@ -2,7 +2,7 @@
 
 updater3000 is a reusable client-side update library. It is designed to be embedded by applications rather than operated as a hosted update service.
 
-The new core is written in Go and uses [The Update Framework (TUF)](https://theupdateframework.io/) for authenticated update metadata, root rotation, delegated signing roles, metadata expiry, and target verification. updater3000 handles the application-facing update lifecycle and safe installation.
+The core is written in Go and uses [The Update Framework (TUF)](https://theupdateframework.io/) for authenticated update metadata, root rotation, delegated signing roles, metadata expiry, and target verification. A C ABI exposes the same core to C, C++, Odin, and other FFI-capable hosts.
 
 ## Current implementation
 
@@ -13,10 +13,11 @@ The new core is written in Go and uses [The Update Framework (TUF)](https://theu
 - Safe installation into an application-owned directory using Go's traversal-resistant `os.Root` filesystem APIs.
 - Staging in the destination directory before replacement; existing regular-file permissions are preserved.
 - Unsafe relative paths, reserved Windows names, symlink escapes, non-regular destinations, and empty payloads are rejected.
+- C ABI for creating an updater context, refreshing metadata, installing a verified target, retrieving errors, and destroying the context.
 
 The installation operation replaces one verified target file. It does not yet extract archives, update package-manager-owned installations, or restart an application when Windows has a loaded executable or DLL locked. Those are separate beta milestones.
 
-The original C/Lua DLL is a prototype and is not the new core. A stable C ABI is still planned.
+The original C/Lua DLL is a prototype and is no longer the active implementation.
 
 ## Go API
 
@@ -64,24 +65,75 @@ The initial root is a trust anchor. Provision it with the application through a 
 
 A client instance performs one metadata refresh. Create a new client for a later update check, using the application's provisioned initial root and the same private state directory.
 
+## C ABI
+
+Include [`include/updater3000.h`](include/updater3000.h). The API uses an opaque 64-bit handle:
+
+```c
+updater_handle handle = updater_create(
+    "https://updates.example.com/metadata",
+    NULL,
+    "trusted-root.json",
+    "update-state"
+);
+
+if (handle == 0) {
+    char *error = updater_last_error(0);
+    /* report error */
+    updater_free_string(error);
+    return 1;
+}
+
+if (!updater_install_target(
+        handle,
+        "windows/x86_64/my-app.exe",
+        ".",
+        "MyApp.exe")) {
+    char *error = updater_last_error(handle);
+    /* report error */
+    updater_free_string(error);
+}
+
+updater_destroy(handle);
+```
+
+- `updater_create` returns zero on failure. A null targets URL defaults to `<metadata-url>/targets`.
+- `updater_refresh` refreshes TUF metadata. Installation also refreshes automatically if needed.
+- `updater_install_target` takes a TUF target name, an existing installation root, and a slash-separated relative destination.
+- `updater_last_error` returns allocated memory. Release it with `updater_free_string`.
+- `updater_destroy` releases the context.
+
+All operations are synchronous. A handle can be used from multiple threads; operations on the same context are serialized.
+
 ## Build and test
 
-Requires Go 1.25 or newer.
+Requires Go 1.25 or newer. Building the C shared library also requires a C compiler (MinGW-w64 GCC on Windows).
 
 ```sh
 go test ./...
 go vet ./...
 ```
 
-The Go core is tested on Windows, Linux, and macOS in GitHub Actions. The legacy C/Lua prototype still uses xmake and LuaJIT; it is not part of the Go core test suite.
+Build the shared library for the current platform:
+
+```sh
+# Windows
+go build -buildmode=c-shared -o dist/updater3000.dll ./cmd/updater3000
+
+# Linux
+go build -buildmode=c-shared -o dist/libupdater3000.so ./cmd/updater3000
+
+# macOS
+go build -buildmode=c-shared -o dist/libupdater3000.dylib ./cmd/updater3000
+```
+
+GitHub Actions tests the Go core on Windows, Linux, and macOS and builds the shared library on each platform.
 
 ## Planned beta scope
 
-1. TUF-backed update discovery and verified artifact retrieval.
-2. Stable C ABI for embedding the core from C, C++, Odin, and other FFI-capable languages.
-3. Safe staging and replacement of executables and shared libraries in application-owned install roots.
-4. Interrupted-update recovery and a documented Windows locked-file handoff.
-5. Archive updates, package-manager detection/delegation, and reference host integrations.
-6. A repeatable TUF repository fixture, release packaging, and a tested platform/install-mode support matrix.
+1. Interrupted-update recovery and a documented Windows locked-file handoff.
+2. Archive updates and package-manager detection/delegation.
+3. A small reference host and a repeatable TUF repository fixture.
+4. Release packaging, API/ABI stability policy, and a tested platform/install-mode support matrix.
 
 Package-manager-owned installations will delegate to their package manager rather than overwrite managed files. GitHub Releases, Gumroad, and generic HTTPS are release sources; none of them replaces TUF's artifact trust checks.
