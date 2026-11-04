@@ -66,9 +66,9 @@ func New(config Config) (*Client, error) {
 	}
 	metadataDir := filepath.Join(stateDir, "metadata")
 	targetsDir := filepath.Join(stateDir, "targets")
-	for _, dir := range []string{metadataDir, targetsDir} {
-		if err := os.MkdirAll(dir, 0700); err != nil {
-			return nil, fmt.Errorf("create updater state directory: %w", err)
+	for _, dir := range []string{stateDir, metadataDir, targetsDir} {
+		if err := ensurePrivateDir(dir); err != nil {
+			return nil, fmt.Errorf("prepare updater state directory: %w", err)
 		}
 	}
 
@@ -193,4 +193,11 @@ func validateTargetName(name string) error {
 		}
 	}
 	return nil
+}
+
+func ensurePrivateDir(dir string) error {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	return os.Chmod(dir, 0700)
 }
