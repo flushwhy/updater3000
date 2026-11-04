@@ -27,7 +27,10 @@ func writeTransactionJournal(root *os.Root, parent, name string, tx fileTransact
 }
 
 func recoverTransactions(root *os.Root, parent, destination string) error {
-	entries, err := root.ReadDir(parent)
+	dir, err := root.Open(parent)
+	if err != nil { return err }
+	entries, err := dir.ReadDir(-1)
+	_ = dir.Close()
 	if err != nil { return err }
 	prefix := "." + destination + ".updater-"
 	for _, entry := range entries {

@@ -81,6 +81,7 @@ func installVerifiedFile(installRoot, destination string, data []byte) error {
 			}
 			_ = syncDirectory(root, parent)
 		}
+		_ = root.Remove(stagePath)
 		_ = root.Remove(journalPath)
 		return fmt.Errorf("replace destination: %w", err)
 	}
