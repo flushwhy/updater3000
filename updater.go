@@ -19,6 +19,7 @@ import (
 const (
 	maxTrustedRootSize = 512 * 1024
 	defaultHTTPTimeout = 30 * time.Second
+	defaultMaxTargetSize = 512 * 1024 * 1024
 )
 
 // Config describes a TUF repository and the local state used by its client.
@@ -29,7 +30,8 @@ type Config struct {
 	TargetsURL  string
 	TrustedRoot []byte
 	StateDir    string
-	HTTPTimeout time.Duration
+	HTTPTimeout   time.Duration
+	MaxTargetSize int64
 }
 
 // Client verifies repository metadata and target files using TUF.
@@ -37,6 +39,7 @@ type Client struct {
 	mu               sync.Mutex
 	client           *tufupdater.Updater
 	refreshAttempted bool
+	maxTargetSize    int64
 }
 
 // New creates a client using a pinned initial TUF root.
@@ -79,6 +82,11 @@ func New(config Config) (*Client, error) {
 	}
 	cfg.PrefixTargetsWithHash = true
 
+	maxTargetSize := config.MaxTargetSize
+	if maxTargetSize <= 0 {
+		maxTargetSize = defaultMaxTargetSize
+	}
+
 	timeout := config.HTTPTimeout
 	if timeout <= 0 {
 		timeout = defaultHTTPTimeout
@@ -103,7 +111,7 @@ func New(config Config) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("initialize TUF client: %w", err)
 	}
-	return &Client{client: tufClient}, nil
+	return &Client{client: tufClient, maxTargetSize: maxTargetSize}, nil
 }
 
 // Refresh updates trusted TUF metadata. The go-tuf client permits one refresh
@@ -136,6 +144,9 @@ func (c *Client) DownloadTarget(name string) ([]byte, error) {
 	info, err := c.client.GetTargetInfo(name)
 	if err != nil {
 		return nil, fmt.Errorf("find target %q: %w", name, err)
+	}
+	if info.Length <= 0 || info.Length > c.maxTargetSize {
+		return nil, fmt.Errorf("target %q has invalid or excessive size: %d bytes (limit %d)", name, info.Length, c.maxTargetSize)
 	}
 	_, data, err := c.client.DownloadTarget(info, "", "")
 	if err != nil {
