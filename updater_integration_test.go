@@ -5,11 +5,12 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path"
+	"path/filepath"
 	"strings"
+	"os"
 	"testing"
 	"time"
 
@@ -185,7 +186,7 @@ func TestTUFRootRotationAndVerifiedInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := os.ReadFile(path.Join(installRoot, "MyApp.exe"))
+	got, err := os.ReadFile(filepath.Join(installRoot, "MyApp.exe"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +194,7 @@ func TestTUFRootRotationAndVerifiedInstall(t *testing.T) {
 		t.Fatalf("installed content = %q", got)
 	}
 
-	rootBytes, err := os.ReadFile(path.Join(stateDir, "metadata", "root.json"))
+	rootBytes, err := os.ReadFile(filepath.Join(stateDir, "metadata", "root.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +215,7 @@ func TestTUFRejectsTamperedTargetBeforeReplacingLiveFile(t *testing.T) {
 	defer closeServer()
 
 	installRoot := t.TempDir()
-	destination := path.Join(installRoot, "libengine.so")
+	destination := filepath.Join(installRoot, "libengine.so")
 	if err := os.WriteFile(destination, []byte("previous version"), 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -230,5 +231,4 @@ func TestTUFRejectsTamperedTargetBeforeReplacingLiveFile(t *testing.T) {
 	if string(got) != "previous version" {
 		t.Fatalf("live file changed after failed verification: %q", got)
 	}
-	_ = fmt.Sprintf("%v", err)
 }
