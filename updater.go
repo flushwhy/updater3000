@@ -167,6 +167,9 @@ func (c *Client) DownloadTarget(name string) ([]byte, error) {
 }
 
 func validateHTTPSURL(raw string) error {
+	if strings.Contains(raw, "#") {
+		return errors.New("query strings and fragments are not supported")
+	}
 	u, err := url.ParseRequestURI(raw)
 	if err != nil {
 		return fmt.Errorf("invalid URL: %w", err)
