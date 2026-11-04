@@ -23,10 +23,10 @@ typedef uint64_t updater_handle;
    The initial trusted root is read from trusted_root_path and must be provisioned
    by the host through a trusted installation channel. */
 UPDATER3000_API updater_handle updater_create(
-    char *metadata_url,
-    char *targets_url,
-    char *trusted_root_path,
-    char *state_dir
+    const char *metadata_url,
+    const char *targets_url,
+    const char *trusted_root_path,
+    const char *state_dir
 );
 
 /* Returns 1 on success and 0 on failure. */
@@ -36,9 +36,9 @@ UPDATER3000_API int updater_refresh(updater_handle handle);
    The target is authenticated by TUF before the destination is changed. */
 UPDATER3000_API int updater_install_target(
     updater_handle handle,
-    char *target_name,
-    char *install_root,
-    char *destination
+    const char *target_name,
+    const char *install_root,
+    const char *destination
 );
 
 /* Returns a newly allocated error string. Free it with updater_free_string.
