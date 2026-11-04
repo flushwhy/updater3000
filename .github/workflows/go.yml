@@ -67,7 +67,15 @@ jobs:
         run: mkdir -p dist
         if: runner.os != 'Windows'
       - run: go build -buildmode=c-shared -o ${{ matrix.output }} ./cmd/updater3000
+      - name: Build Windows restart helper
+        if: runner.os == 'Windows'
+        run: go build -o dist/updater3000-helper.exe ./cmd/updater3000-helper
       - uses: actions/upload-artifact@v4
         with:
           name: updater3000-${{ runner.os }}
           path: ${{ matrix.output }}
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: updater3000-windows-helper
+          path: dist/updater3000-helper.exe

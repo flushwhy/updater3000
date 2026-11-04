@@ -167,6 +167,23 @@ func updater_install_target(handle C.uint64_t, targetName, installRoot, destinat
 	})
 }
 
+//export updater_install_target_after_exit
+func updater_install_target_after_exit(handle C.uint64_t, targetName, installRoot, destination, helperPath *C.char) C.int {
+	if targetName == nil || installRoot == nil || destination == nil || helperPath == nil {
+		return withInstance(uint64(handle), codeInvalidArgument, func(*instance) error {
+			return errors.New("target name, installation root, destination, and helper path are required")
+		})
+	}
+	return withInstance(uint64(handle), codeInstall, func(inst *instance) error {
+		return inst.client.InstallTargetAfterExit(
+			C.GoString(targetName),
+			C.GoString(installRoot),
+			C.GoString(destination),
+			C.GoString(helperPath),
+		)
+	})
+}
+
 //export updater_last_error
 func updater_last_error(handle C.uint64_t) *C.char {
 	id := uint64(handle)

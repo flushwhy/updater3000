@@ -51,6 +51,17 @@ UPDATER3000_API int updater_install_target(
     const char *destination
 );
 
+/* Windows only: stage the verified target and launch helper_path to replace it
+   after the current process exits. Returns 1 when the helper was started.
+   The helper executable must be shipped beside the updater library. */
+UPDATER3000_API int updater_install_target_after_exit(
+    updater_handle handle,
+    const char *target_name,
+    const char *install_root,
+    const char *destination,
+    const char *helper_path
+);
+
 /* Returns a newly allocated error string. Free it with updater_free_string.
    Use handle 0 to retrieve the most recent create/invalid-handle error. */
 UPDATER3000_API char *updater_last_error(updater_handle handle);
