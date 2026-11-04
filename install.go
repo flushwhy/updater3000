@@ -51,20 +51,29 @@ func installVerifiedFile(installRoot, destination string, data []byte) error {
 	stage, backup, journal := prefix+".tmp", prefix+".bak", prefix+".txn"
 	stagePath, backupPath, journalPath := path.Join(parent, stage), path.Join(parent, backup), path.Join(parent, journal)
 
+	tx := fileTransaction{destination:base, staged:stage, backup:backup, hadOld:hadOld}
+	if err := writeTransactionJournal(root, parent, journal, tx); err != nil {
+		return fmt.Errorf("write install journal: %w", err)
+	}
 	file, err := root.OpenFile(stagePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil { return fmt.Errorf("create staged file: %w", err) }
+	if err != nil {
+		_ = root.Remove(journalPath)
+		return fmt.Errorf("create staged file: %w", err)
+	}
 	n, writeErr := file.Write(data)
 	if writeErr == nil && n != len(data) { writeErr = errors.New("short write while staging target") }
 	if writeErr == nil { writeErr = file.Chmod(mode) }
 	if writeErr == nil { writeErr = file.Sync() }
 	closeErr := file.Close()
-	if writeErr != nil { _ = root.Remove(stagePath); return fmt.Errorf("write staged file: %w", writeErr) }
-	if closeErr != nil { _ = root.Remove(stagePath); return fmt.Errorf("close staged file: %w", closeErr) }
-
-	tx := fileTransaction{destination:base, staged:stage, backup:backup, hadOld:hadOld}
-	if err := writeTransactionJournal(root, parent, journal, tx); err != nil {
+	if writeErr != nil {
 		_ = root.Remove(stagePath)
-		return fmt.Errorf("write install journal: %w", err)
+		_ = root.Remove(journalPath)
+		return fmt.Errorf("write staged file: %w", writeErr)
+	}
+	if closeErr != nil {
+		_ = root.Remove(stagePath)
+		_ = root.Remove(journalPath)
+		return fmt.Errorf("close staged file: %w", closeErr)
 	}
 	destPath := path.Join(parent, base)
 	if hadOld {
