@@ -1,101 +1,91 @@
 # updater3000 threat model
 
-> Status: initial design artifact. This document defines security goals and trust boundaries for the planned library; it does not claim that the current prototype satisfies them.
+> Status: current security baseline for the Go/TUF core. Implemented controls and remaining beta work are called out separately.
 
 ## Scope
 
-updater3000 is an embedded, client-side update library. It receives release information, downloads artifacts, verifies their authenticity, stages them, and coordinates an installation strategy selected for the host application's deployment.
+updater3000 is an embedded client-side updater. The host provides product identity, a trusted initial TUF root, and an application-owned installation root. The core refreshes metadata, authenticates targets, stages a file, and replaces its destination.
 
-The host application remains responsible for its UI, update consent/policy, product identity, trusted key configuration, and application-specific migration or restart behavior. updater3000 is responsible for enforcing the update protocol and installation safety rules.
+This model covers repository metadata and artifacts through installation. It does not cover the host application's ordinary runtime or a fully compromised OS/kernel/administrator account.
 
-This threat model covers the update path from release discovery through installation handoff. It does not attempt to threat-model the host application's ordinary runtime or the security of the release provider's entire platform.
+## Assets
 
-## Assets to protect
-
-- **Installed application:** executable files and application-owned installation state.
-- **Update artifacts:** downloaded packages and the exact bytes that may be installed.
-- **Trust configuration:** trusted signing keys, key identifiers, and key lifecycle state.
-- **Release policy:** product identity, channel, version ordering, target platform, and downgrade policy.
-- **Transaction state:** staging data, backups, and recovery records.
-- **Host configuration:** installation mode and provider configuration supplied by the application.
-- **User data:** files that an update must not overwrite, delete, or expose.
+- Installed executables and shared libraries.
+- Artifact bytes and the metadata that authenticates them.
+- Trusted root and persisted TUF metadata state.
+- Installation paths and updater staging/cache files.
+- User data that updates must not overwrite.
+- Product/channel/version policy supplied by the host.
 
 ## Trust boundaries
 
-1. **Host application → updater core:** configuration is untrusted until validated. The host may choose policy, but it must not be able to disable mandatory artifact-authentication checks accidentally.
-2. **Updater core → release provider:** provider responses are untrusted discovery data. A provider may locate a release or establish entitlement; it cannot independently declare artifact bytes authentic.
-3. **Network → downloader:** all remote content is attacker-controlled until authenticated. TLS protects transport but does not replace signed release metadata.
-4. **Metadata → artifact:** authenticated metadata must bind the product, channel, version, target, asset identity/location, size, and digest to the artifact being considered.
-5. **Staging → live installation:** downloaded files remain inert in staging until validation succeeds. Installation must use a deployment-aware strategy and must not overwrite package-manager-owned files.
-6. **Updater → operating system:** filesystem replacement, process launch, permissions, and restart behavior are platform-specific operations with explicit capability limits.
+1. **Host → core:** configuration and paths are validated. The host chooses product policy but cannot disable TUF verification.
+2. **Network/provider → core:** all responses are untrusted until TUF validates metadata and target bytes. HTTPS protects transport, not release authenticity.
+3. **TUF metadata → artifact:** authenticated target metadata binds the target name, length, and hashes to the bytes downloaded.
+4. **Staging → installation:** the verified payload is written to a temporary file under the declared installation root before the destination is replaced.
+5. **Core → OS filesystem:** replacement and file-lock behavior are platform-specific; the core must fail without corrupting the old file when replacement is not possible.
 
-## Adversaries and failure sources
+## Adversaries and defenses
 
-| Source | Examples | Required defense |
-|---|---|---|
-| Network attacker | Response tampering, redirect manipulation, truncation, replay | HTTPS validation, bounded redirects, authenticated metadata, digest verification |
-| Compromised or malicious provider | Wrong asset, stale release, cross-product artifact | Treat provider output as discovery only; verify signed product/channel/target metadata |
-| Malicious or compromised release account | Unauthorized release or replaced asset | Signing keys kept outside provider credentials; signed metadata and key lifecycle controls |
-| Malicious artifact | Path traversal, symlinks, unexpected executables, oversized archive | Size limits, safe extraction rules, staging isolation, path and link validation |
-| Local unprivileged process | Replacing staged files, symlink/reparse-point races, tampering with recovery state | Restrictive permissions, safe file creation, revalidation, transaction integrity |
-| Process or machine failure | Crash, forced termination, power loss, disk full | Durable transaction state, cleanup/recovery rules, no partial live update |
-| Configuration mistake | Wrong product ID, untrusted key, package-manager install treated as portable | Typed validation, fail-closed defaults, explicit install mode and compatibility checks |
-
-A fully compromised host process, operating system kernel, or machine administrator is outside the protection boundary: updater3000 cannot guarantee integrity against an attacker who can arbitrarily modify its memory or privileged filesystem state.
+| Threat | Required defense |
+|---|---|
+| Network tampering or malicious mirror | HTTPS, bounded redirects/timeouts, TUF signatures and target digests |
+| Stale or replayed repository metadata | TUF versions and expiry; preserve trusted metadata state |
+| Compromised online release key | Keep root authority separate; rotate/revoke through authorized root metadata |
+| Lost root threshold | Pre-provision an independent recovery path; no in-band trust reset |
+| Wrong or oversized target | Authenticated target metadata, product/target policy, maximum target size |
+| Path traversal or symlink escape | Relative destination validation and rooted filesystem operations |
+| Partial download or failed replacement | Stage and verify before replacing the live destination |
+| Concurrent install calls | Serialize installation within an updater context |
+| Package-manager-owned install | Refuse or delegate; never silently overwrite manager-owned files |
+| Crash or power loss | Durable transaction/recovery design is still required for multi-file updates |
 
 ## Security invariants
 
-The implementation and tests should preserve these invariants:
+1. No artifact is installed before TUF authenticates its metadata and bytes.
+2. TLS, a provider response, an adjacent checksum, or entitlement alone never authenticates an artifact.
+3. Unknown, malformed, expired, incompatible, or incorrectly signed metadata fails closed.
+4. Download size, request time, redirect count, and other attacker-controlled resource use are bounded.
+5. Staging and destination paths remain inside the declared application-owned root.
+6. A failure before replacement leaves the previous destination untouched.
+7. Package-manager-owned files are never silently replaced.
+8. Root trust cannot be reset merely because a repository serves a new root.
+9. Scripts and provider adapters cannot bypass verification or obtain arbitrary filesystem authority.
 
-1. No artifact is installed or executed before its authenticated metadata and bytes have been verified.
-2. A provider response, TLS connection, adjacent checksum file, or valid entitlement alone is never sufficient proof of artifact authenticity.
-3. Signed metadata is bound to the expected product, channel, version, platform/architecture, asset identity, size, and digest.
-4. Unknown keys, malformed metadata, invalid signatures, mismatched digests, incompatible targets, expired metadata, and prohibited downgrades fail closed.
-5. Redirect count, connection time, total time, response size, archive expansion, and other attacker-controlled resource use are bounded.
-6. Downloads and extraction happen outside the live installation. A failed update leaves the currently installed application usable whenever the selected platform strategy can guarantee that.
-7. Package-manager-owned files are never silently replaced. The updater delegates to the owning manager or reports that the install mode is unsupported.
-8. Recovery logic never treats an unverified staged artifact as trusted after restart.
-9. Entitlement checks and artifact authenticity are separate decisions.
-10. A provider or host callback cannot bypass mandatory verification or gain arbitrary process/filesystem authority inside the core.
+## Implemented controls
 
-## Protocol requirements
+The current Go core provides:
 
-Before defining a custom metadata format, evaluate The Update Framework (TUF) and other established update-security specifications. The protocol decision must address:
+- TUF metadata verification through go-tuf v2, initialized from a host-provisioned root.
+- HTTPS-only repository URLs and redirects, a default request timeout, and a configurable 512 MiB target cap.
+- TUF target length/hash verification.
+- A POSIX updater-state directory permission restriction (0700).
+- A staged single-file replacement using `os.Root`, with path traversal and symlink-escape protection.
+- Per-context install serialization.
+- A C ABI with opaque handles, error codes, and explicit error-string ownership.
+- Tests for root-key rotation, valid installation, tampered-target rejection, path safety, and cross-platform Go builds.
 
-- Root trust bootstrap, key identifiers, rotation, revocation, and recovery.
-- Metadata versioning, expiry, rollback protection, and freeze-attack resistance.
-- Product, channel, version, target, asset size, and digest binding.
-- Canonical serialization and exact signature coverage.
-- Minimum supported updater version and protocol migration.
-- Offline behavior and the consequences of unavailable or expired metadata.
+## Remaining beta security work
 
-Do not invent a custom signing envelope merely to make the first implementation smaller. If a custom format is ultimately selected, document why established formats do not fit and specify the properties above before shipping it.
+- Add tests for expired metadata, rollback/freeze attempts, delegated roles, insufficient signature thresholds, and wrong product/channel/platform metadata.
+- Define and enforce the target custom-metadata schema for product, channel, version, OS, architecture, ABI, and install mode.
+- Add transaction journaling and recovery for interrupted multi-file updates.
+- Add a tested Windows locked-file handoff for running executables and loaded DLLs.
+- Add safe archive extraction if archive-based releases are supported.
+- Add package-manager detection/delegation or explicitly reject those install modes.
+- Add a small C host smoke test for the produced DLL/SO/dylib.
+- Document Windows state-directory ACL assumptions; POSIX mode bits alone do not define Windows ACLs.
 
-## Abuse cases that must be tested
+## Key custody and recovery
 
-- HTTP error responses and redirects to disallowed schemes.
-- Missing, incorrect, expired, malformed, or rotated signing keys.
-- Metadata for a different product, channel, version, or target.
-- Correct metadata paired with modified, truncated, oversized, or substituted bytes.
-- Replay of old metadata and attempts to downgrade to a vulnerable version.
-- Archive entries containing absolute paths, parent traversal, symlinks, or platform-specific reparse points.
-- Disk-full, permission-denied, interrupted-download, and interrupted-install scenarios.
-- Recovery after termination at each durable transaction boundary.
-- Package-manager-owned installations presented to the updater as app-owned directories.
+Keep root signing keys offline and separate from routine Targets signing keys. Use a threshold with independently controlled backups. An online Targets key can be replaced through authorized root metadata. If enough root keys are lost or compromised that the existing threshold cannot be met, clients cannot securely authenticate a replacement root in-band. A separately provisioned recovery/reinstall channel must exist before production use.
 
-Tests for network and filesystem failure cases should use deterministic local fixtures. They must not depend on public services or live release accounts.
+See [trust and key lifecycle](trust-and-key-lifecycle.md) for the operational recovery model.
 
-## Open decisions
+## Non-goals
 
-These are deliberately unresolved until supported by evidence and explicit project decisions:
-
-- Initial supported operating systems and architectures.
-- TUF adoption versus a justified alternative.
-- Implementation language and C-compatible ABI details.
-- License for reuse as a third-party library.
-- Initial install modes and platform-specific helper requirements.
-- Whether archive extraction belongs in the core or a narrowly scoped platform layer.
-
-## Current prototype status
-
-The existing Windows DLL/LuaJIT prototype is not production-ready against this threat model. In particular, it lacks authenticated release metadata, complete staging and installation transactions, rollback/downgrade protection, durable recovery, and deterministic security tests. The current downloader hardening is an incremental improvement, not a claim that these broader guarantees are implemented.
+- Protecting against a fully compromised host process, kernel, or administrator.
+- Recovering a lost private key from public information.
+- Trusting a new root solely because it was delivered over HTTPS.
+- Treating a valid license as proof of artifact authenticity.
+- Claiming universal atomicity or rollback without platform-specific tests.
