@@ -55,7 +55,8 @@ func recoverTransaction(root *os.Root, parent, journal, destination string) erro
 	}
 	prefix := "." + destination + ".updater-"
 	if !validTransactionName(fields[1], prefix, ".tmp") || !validTransactionName(fields[2], prefix, ".bak") ||
-		strings.TrimSuffix(journal, ".txn") != strings.TrimSuffix(fields[1], ".tmp") {
+		strings.TrimSuffix(journal, ".txn") != strings.TrimSuffix(fields[1], ".tmp") ||
+		strings.TrimSuffix(fields[2], ".bak") != strings.TrimSuffix(fields[1], ".tmp") {
 		return errors.New("journal contains invalid staging paths")
 	}
 	destPath, stagePath := path.Join(parent, destination), path.Join(parent, fields[1])
