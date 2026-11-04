@@ -122,6 +122,7 @@ updater_destroy(handle);
 - `updater_create` returns zero on failure. A null targets URL defaults to `<metadata-url>/targets`.
 - `updater_refresh` refreshes TUF metadata. Installation also refreshes automatically if needed.
 - `updater_install_target` takes a TUF target name, an existing installation root, and a slash-separated relative destination.
+- `updater_find_target` returns an allocated target name for an exact signed product/channel/version/platform/architecture match; release it with `updater_free_string` and pass it to `updater_install_target`.
 - Windows: `updater_install_target_after_exit` stages the verified target and starts the separately packaged `updater3000-helper.exe`. The helper waits for the current process to exit, rechecks the staged bytes against the digest passed by the updater, then performs the journaled replacement. It returns when the helper starts, not when installation finishes. Other platforms return an unsupported-operation error.
 - `updater_last_error` returns allocated memory. Release it with `updater_free_string`.
 - `updater_last_error_code` returns an `updater_error_code` value (`INVALID_ARGUMENT`, `IO`, `INITIALIZATION`, `INVALID_HANDLE`, `METADATA`, or `INSTALL`). The message string retains the detailed cause.
