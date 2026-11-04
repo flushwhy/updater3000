@@ -101,6 +101,7 @@ updater_destroy(handle);
 - `updater_refresh` refreshes TUF metadata. Installation also refreshes automatically if needed.
 - `updater_install_target` takes a TUF target name, an existing installation root, and a slash-separated relative destination.
 - `updater_last_error` returns allocated memory. Release it with `updater_free_string`.
+- `updater_last_error_code` returns an `updater_error_code` value (`INVALID_ARGUMENT`, `IO`, `INITIALIZATION`, `INVALID_HANDLE`, `METADATA`, or `INSTALL`). The message string retains the detailed cause.
 - `updater_destroy` releases the context.
 
 All operations are synchronous. Calls on the same handle are serialized.
