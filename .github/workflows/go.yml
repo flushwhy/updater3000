@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   test:
-    name: ${{ matrix.os }}
+    name: test / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -22,5 +22,48 @@ jobs:
         with:
           go-version: "1.25.x"
           cache: true
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc
       - run: go test ./...
       - run: go vet ./...
+
+  shared-library:
+    name: shared library / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            output: dist/updater3000.dll
+          - os: ubuntu-latest
+            output: dist/libupdater3000.so
+          - os: macos-latest
+            output: dist/libupdater3000.dylib
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x"
+          cache: true
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc
+      - name: Create output directory
+        run: New-Item -ItemType Directory -Force -Path dist
+        if: runner.os == 'Windows'
+      - name: Create output directory
+        run: mkdir -p dist
+        if: runner.os != 'Windows'
+      - run: go build -buildmode=c-shared -o ${{ matrix.output }} ./cmd/updater3000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater3000-${{ runner.os }}
+          path: ${{ matrix.output }}
