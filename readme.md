@@ -11,11 +11,13 @@ The core is written in Go and uses [The Update Framework (TUF)](https://theupdat
 - Authenticated target length/hash verification through go-tuf, with a configurable 512 MiB default target limit.
 - Local metadata and verified-target caches (0700 directory permissions on POSIX).
 - Safe installation into an application-owned directory using Go's traversal-resistant `os.Root` filesystem APIs.
-- Staging in the destination directory before replacement; existing regular-file permissions are preserved.
+- Journaled single-file replacement with a same-directory backup and recovery on the next install after interruption.
+- Existing regular-file permissions are preserved; new files default to mode 0755.
+- Windows helper executable for replacing a running executable or loaded DLL after the host process exits.
 - Unsafe relative paths, reserved Windows names, symlink escapes, non-regular destinations, and empty payloads are rejected.
 - C ABI for creating an updater context, refreshing metadata, installing a verified target, retrieving errors, and destroying the context.
 
-The installation operation replaces one verified target file. It does not yet extract archives, update package-manager-owned installations, or restart an application when Windows has a loaded executable or DLL locked. Those are separate beta milestones.
+The installation operation replaces one verified target file. Windows locked-file updates use the separately packaged helper; the helper waits for the host process to exit and then applies the staged update. It does not automatically restart the application. Archive extraction and package-manager-owned installations remain out of scope.
 
 The original C/Lua DLL is a prototype and is no longer the active implementation.
 
@@ -129,13 +131,12 @@ go build -buildmode=c-shared -o dist/libupdater3000.so ./cmd/updater3000
 go build -buildmode=c-shared -o dist/libupdater3000.dylib ./cmd/updater3000
 ```
 
-GitHub Actions tests the Go core on Windows, Linux, and macOS and builds the shared library on each platform.
+GitHub Actions tests the Go core on Windows, Linux, and macOS, builds the shared library on each platform, and builds the Windows restart helper.
 
-## Planned beta scope
+## Remaining beta scope
 
-1. Interrupted-update recovery and a documented Windows locked-file handoff.
-2. Archive updates and package-manager detection/delegation.
-3. A small reference host and a repeatable TUF repository fixture.
-4. Release packaging, API/ABI stability policy, and a tested platform/install-mode support matrix.
+1. End-to-end Windows tests with an executable and DLL genuinely locked by a running process.
+2. A small C reference host that exercises the ABI against a local TUF repository.
+3. Release packaging, API/ABI stability policy, licensing, and a tested platform/install-mode support matrix.
 
 Package-manager-owned installations will delegate to their package manager rather than overwrite managed files. GitHub Releases, Gumroad, and generic HTTPS are release sources; none of them replaces TUF's artifact trust checks.

@@ -1,6 +1,8 @@
 package updater
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"testing"
@@ -71,7 +73,7 @@ func TestRecoverCommittedReplacementKeepsNewFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "app.exe"), []byte("new"), 0600); err != nil { t.Fatal(err) }
 	backup := ".app.exe.updater-0123456789abcdef01234567.bak"
 	if err := os.WriteFile(filepath.Join(dir, backup), []byte("old"), 0600); err != nil { t.Fatal(err) }
-	root, _, _, _ := writeTestTransaction(t, dir, ""); defer root.Close()
+	root, _, _, _ := writeTestTransaction(t, dir); defer root.Close()
 	if err := recoverTransactions(root, ".", "app.exe"); err != nil { t.Fatal(err) }
 	got, err := os.ReadFile(filepath.Join(dir, "app.exe")); if err != nil { t.Fatal(err) }
 	if string(got) != "new" { t.Fatalf("recovered file = %q", got) }
@@ -83,7 +85,7 @@ func TestRecoverBeforeOldFileMoveKeepsOldFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "app.exe"), []byte("old"), 0600); err != nil { t.Fatal(err) }
 	stage := ".app.exe.updater-0123456789abcdef01234567.tmp"
 	if err := os.WriteFile(filepath.Join(dir, stage), []byte("new"), 0600); err != nil { t.Fatal(err) }
-	root, _, _, _ := writeTestTransaction(t, dir, ""); defer root.Close()
+	root, _, _, _ := writeTestTransaction(t, dir); defer root.Close()
 	if err := recoverTransactions(root, ".", "app.exe"); err != nil { t.Fatal(err) }
 	got, err := os.ReadFile(filepath.Join(dir, "app.exe")); if err != nil { t.Fatal(err) }
 	if string(got) != "old" { t.Fatalf("recovered file = %q", got) }
@@ -96,7 +98,7 @@ func TestRecoverRejectsAmbiguousTransaction(t *testing.T) {
 		".app.exe.updater-0123456789abcdef01234567.tmp":"new",
 		".app.exe.updater-0123456789abcdef01234567.bak":"old",
 	} { if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil { t.Fatal(err) } }
-	root, _, _, _ := writeTestTransaction(t, dir, ""); defer root.Close()
+	root, _, _, _ := writeTestTransaction(t, dir); defer root.Close()
 	if err := recoverTransactions(root, ".", "app.exe"); err == nil { t.Fatal("expected ambiguous transaction to fail closed") }
 }
 
@@ -112,4 +114,27 @@ func TestRecoverJournalCreatedBeforeStaging(t *testing.T) {
 	if err := writeTransactionJournal(root, ".", journal, tx); err != nil { t.Fatal(err) }
 	if err := recoverTransactions(root, ".", "new.exe"); err != nil { t.Fatal(err) }
 	if _, err := os.Stat(filepath.Join(dir, journal)); !os.IsNotExist(err) { t.Fatalf("journal remains: %v", err) }
+}
+
+func TestApplyStagedTargetVerifiesAndInstalls(t *testing.T) {
+	dir := t.TempDir()
+	payload := []byte("verified update")
+	stage := ".app.exe.updater-restart-0123456789abcdef01234567.tmp"
+	if err := os.WriteFile(filepath.Join(dir, stage), payload, 0600); err != nil { t.Fatal(err) }
+	digest := sha256.Sum256(payload)
+	if err := ApplyStagedTarget(dir, "app.exe", stage, hex.EncodeToString(digest[:])); err != nil { t.Fatal(err) }
+	got, err := os.ReadFile(filepath.Join(dir, "app.exe")); if err != nil { t.Fatal(err) }
+	if string(got) != string(payload) { t.Fatalf("installed payload = %q", got) }
+	if _, err := os.Stat(filepath.Join(dir, stage)); !os.IsNotExist(err) { t.Fatalf("staged payload remains: %v", err) }
+}
+
+func TestApplyStagedTargetRejectsChangedPayload(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "app.exe"), []byte("old"), 0600); err != nil { t.Fatal(err) }
+	stage := ".app.exe.updater-restart-0123456789abcdef01234567.tmp"
+	if err := os.WriteFile(filepath.Join(dir, stage), []byte("modified"), 0600); err != nil { t.Fatal(err) }
+	digest := sha256.Sum256([]byte("original"))
+	if err := ApplyStagedTarget(dir, "app.exe", stage, hex.EncodeToString(digest[:])); err == nil { t.Fatal("expected modified staged payload to be rejected") }
+	got, err := os.ReadFile(filepath.Join(dir, "app.exe")); if err != nil { t.Fatal(err) }
+	if string(got) != "old" { t.Fatalf("live file changed after digest failure: %q", got) }
 }
