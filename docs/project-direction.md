@@ -27,7 +27,7 @@ Lua is no longer required for the update path. Application-specific behavior bel
 
 ## Trust and signing
 
-TUF is the update trust protocol. Do not create a parallel sidecar-signature scheme.
+TUF is the update trust protocol. Do not create a parallel sidecar-signature scheme. See the [threat model](threat-model.md), [protocol evaluation](protocol-evaluation.md), and [key lifecycle](trust-and-key-lifecycle.md) for the supporting decisions.
 
 - The host provisions an initial trusted root through a trusted installation channel.
 - Root metadata controls authorized signing keys and thresholds.
@@ -100,7 +100,7 @@ Current limitations:
 - Windows locked-file replacement has no helper-process handoff yet.
 - No archive extraction, provider adapters, package-manager detection, or entitlement integration is implemented.
 - The C ABI is synchronous and does not yet expose progress callbacks or cancellation.
-- End-to-end TUF repository, key-rotation, and recovery fixtures still need to be added.
+- The integration fixture now covers root rotation, valid target installation, and tampered-target rejection. Expiry, rollback, delegated-role, threshold-failure, and recovery scenarios still need coverage.
 - The original C/Lua prototype is obsolete and should not be treated as a supported implementation.
 
 ## Beta exit criteria
