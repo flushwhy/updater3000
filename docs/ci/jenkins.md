@@ -12,7 +12,7 @@ Every pull request runs three parallel stages:
 | Linux build | `build` | Native Linux tests, Linux shared library, and C reference host |
 | macOS build | `mac-build` | Native macOS tests, macOS dynamic library, and C reference host |
 
-The Linux stage is intended for the Raspberry Pi agent. The macOS stage is pinned to a Mac agent. The analysis label can be assigned to the Pi initially and moved to a faster/general-purpose analysis worker as the fleet grows.
+Both analysis and Linux build stages run on the Raspberry Pi agent; the macOS stage runs on the Mac agent. The two Pi stages can run concurrently on its two executors.
 
 During the transition from the original C/Lua prototype to the Go core, the analysis stage always runs shell syntax validation and Gitleaks. It skips only Go-specific checks when a checked-out ref has no `go.mod`. The Linux and macOS build scripts report a clear skip until the Go core and native reference host are present. Once the Go core is the project baseline, remove these compatibility skips so missing Go files or build targets fail CI.
 
@@ -24,9 +24,9 @@ Labels describe capabilities, not machine names. Assign multiple labels to a nod
 
 | Machine / future pool | Labels |
 |---|---|
-| Raspberry Pi (Linux ARM64) | `build linux-build arm64-build analysis` |
-| Mac | `mac-build darwin-build` |
-| Future Linux x86-64 worker | `build linux-build linux-x64-build analysis` |
+| Raspberry Pi (Linux ARM64) | `raspberry-pi` |
+| Mac | `mac-build` |
+| Future Linux x86-64 worker | `linux-x64-build analysis` |
 | Future Windows worker | `windows-build windows-x64-build` |
 | Future isolated release worker | `release` |
 
