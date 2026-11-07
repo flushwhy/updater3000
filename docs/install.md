@@ -4,29 +4,33 @@
 
 ```go
 err := client.InstallTarget(
-    "windows/x86_64/my-app.exe", // TUF target name
-    "C:/Apps/MyApp",             // existing installation root
-    "MyApp.exe",                 // relative destination
+    "windows/x86_64/my-app.exe",
+    "C:/Apps/MyApp",
+    "MyApp.exe",
 )
 ```
 
-The target is authenticated by TUF before the live destination is touched. The core then:
+The target is authenticated by TUF before the live destination is touched. The core:
 
 1. Validates the destination as a portable relative path.
-2. Opens the installation root with Go's `os.Root` APIs.
-3. Creates parent directories beneath that root.
-4. Rejects symlinks at the final destination and rejects non-regular existing destinations.
-5. Writes the complete verified payload to a unique temporary file in the destination directory.
-6. Flushes and closes the staged file, then renames it over the destination.
+2. Opens the installation root with Go's `os.Root` APIs and rejects path escapes.
+3. Recovers any previous transaction for that destination.
+4. Writes and flushes a complete staged file beside the destination.
+5. Writes a small transaction journal before moving the live file.
+6. Moves the previous file to a same-directory backup, then renames the staged file into place.
+7. Removes the backup and journal after the replacement is committed.
 
-The staging file is on the same filesystem as the destination. A failure before the rename leaves the previous destination untouched. Existing regular-file permissions are preserved; a new file defaults to mode 0755.
+If the process stops between the two renames, the next install restores the previous file. If the new file was already installed, the next install keeps it and finishes cleanup. Ambiguous or malformed journal state fails closed. This is single-file recovery, not a multi-file transaction or a universal power-loss guarantee.
 
-## Current limits
+## Windows locked executables and DLLs
 
-- The operation replaces one file. It does not unpack archives or apply multi-file transactions.
-- A loaded or running executable/library may be locked on Windows. In that case replacement fails and the old file remains; a helper-process/restart handoff is still required.
-- The operation does not yet maintain a crash-recovery journal or a previous-version backup.
-- Atomicity and durability guarantees vary by operating system and filesystem. Do not treat a successful rename as a universal power-loss recovery guarantee.
-- Only application-owned installation roots are supported. Package-manager-owned files must be updated through their package manager.
+A running executable or loaded DLL may not be renameable on Windows. Use `Client.InstallTargetAfterExit` or the C ABI's `updater_install_target_after_exit`:
 
-Destinations are slash-separated and relative to the supplied root. Absolute paths, traversal, symlink escapes, reserved Windows device names, alternate data stream syntax, and other non-portable filename characters are rejected.
+- The core downloads and authenticates the target with TUF.
+- It stages the verified bytes inside the installation root and launches `updater3000-helper.exe`.
+- The helper waits for the current process to exit, rechecks the staged SHA-256 digest, then uses the same journaled replacement path.
+- The API returns when the helper starts. It does not mean the replacement has completed, and it does not automatically restart the application.
+
+Ship the helper executable beside the updater library. The helper is Windows-only; other platforms return an unsupported-operation error. A real Windows integration test holding an executable and loaded DLL open is still required before claiming beta support.
+
+Existing regular-file permissions are preserved; a new file defaults to mode 0755. Package-manager-owned files are not supported and must be updated through their package manager.

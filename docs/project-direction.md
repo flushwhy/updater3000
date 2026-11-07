@@ -19,7 +19,7 @@ Host application
         ├── TUF metadata refresh and root rotation
         ├── target selection and authenticated download
         ├── safe staging and file replacement
-        ├── transaction recovery (planned)
+        ├── single-file transaction recovery
         └── release-source integration (planned)
 ```
 
@@ -72,7 +72,7 @@ Installation modes are separate:
 
 - **Application-owned directory:** current initial target for safe single-file replacement.
 - **Portable archive or multi-file application:** archive extraction and transaction support are still required.
-- **Windows locked executable/DLL:** current replacement fails safely when the target is in use; a helper-process/restart handoff is still required.
+- **Windows locked executable/DLL:** the Windows helper waits for the host process to exit, verifies the staged digest, and applies the journaled replacement. End-to-end tests against genuinely locked executables and loaded DLLs are still required.
 - **Linux/macOS executable or shared library:** single-file staged replacement is implemented, but crash recovery and filesystem-specific guarantees still need integration testing.
 - **Package-manager-owned installation:** not implemented; updater3000 must delegate rather than overwrite manager-owned files.
 - **Installer-based deployments:** not implemented.
@@ -89,15 +89,17 @@ The Go package currently provides:
 - Metadata and target caching.
 - A one-refresh-per-client lifecycle.
 - Verified target retrieval.
-- Staged replacement of one file beneath an existing application-owned root, using Go's `os.Root` APIs to prevent path traversal and symlink escapes.
+- Journaled, staged replacement of one file beneath an existing application-owned root, using Go's `os.Root` APIs to prevent path traversal and symlink escapes.
+- Recovery of interrupted single-file replacements on the next install.
+- A Windows helper executable for applying a verified staged target after the host process exits.
 - A C ABI for context creation, refresh, install, error retrieval, and destruction.
 - CI coverage for Go tests and shared-library builds on Windows, Linux, and macOS (the guarantees are limited to what those jobs actually exercise).
 
 Current limitations:
 
 - The target is buffered in memory and capped; large archive streaming is not implemented.
-- There is no multi-file transaction journal, previous-version backup, or crash-recovery workflow.
-- Windows locked-file replacement has no helper-process handoff yet.
+- There is no multi-file transaction journal or rollback across a group of files. Single-file recovery is implemented; power-loss durability still depends on platform/filesystem semantics.
+- Windows helper behavior still needs an end-to-end test with a genuinely locked executable and loaded DLL.
 - No archive extraction, provider adapters, package-manager detection, or entitlement integration is implemented.
 - The C ABI is synchronous and does not yet expose progress callbacks or cancellation.
 - The integration fixture now covers root rotation, valid target installation, and tampered-target rejection. Expiry, rollback, delegated-role, threshold-failure, and recovery scenarios still need coverage.
@@ -108,8 +110,8 @@ Current limitations:
 A beta should not be cut until all of the following are true:
 
 1. **Trust integration tests:** deterministic TUF repository fixtures cover valid updates, tampered targets, expired metadata, rollback attempts, root rotation, delegated signing, and insufficient signatures.
-2. **Installation recovery:** interrupted downloads and installs recover to a known state; a failed update never leaves a partially written executable in place.
-3. **Windows handoff:** an executable or loaded DLL can be updated through a tested helper/restart mechanism, or the limitation is explicit in the beta support matrix.
+2. **Installation recovery:** deterministic tests cover every journal transition; interrupted single-file installs recover to the old or new complete file, never a partial payload. Multi-file rollback remains out of beta scope.
+3. **Windows handoff:** integration tests hold an executable and a loaded DLL open, verify the direct update fails safely, then verify the helper replaces them after the host exits.
 4. **Cross-platform ABI:** Windows DLL, Linux SO, and macOS dylib builds are tested with a small C host that exercises create, refresh, install failure, error retrieval, and destroy.
 5. **Install-mode boundaries:** package-manager-owned files are detected or explicitly refused; app-owned paths remain confined to the declared root.
 6. **Release packaging:** reproducible artifacts, checksums, release notes, and ABI/version policy are in place.
