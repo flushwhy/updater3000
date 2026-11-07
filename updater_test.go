@@ -1,6 +1,10 @@
 package updater
 
-import "testing"
+import (
+	"os"
+	"runtime"
+	"testing"
+)
 
 func TestValidateHTTPSURL(t *testing.T) {
 	tests := []struct {
@@ -49,5 +53,24 @@ func TestValidateTargetName(t *testing.T) {
 				t.Fatalf("validateTargetName(%q) error = %v, want success %v", tt.name, err, tt.ok)
 			}
 		})
+	}
+}
+
+func TestEnsurePrivateDir(t *testing.T) {
+	dir := t.TempDir() + "/state"
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensurePrivateDir(dir); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != 0700 {
+			t.Fatalf("directory permissions = %04o, want 0700", got)
+		}
 	}
 }
