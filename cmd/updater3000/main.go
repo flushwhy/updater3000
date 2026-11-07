@@ -167,6 +167,29 @@ func updater_install_target(handle C.uint64_t, targetName, installRoot, destinat
 	})
 }
 
+//export updater_find_target
+func updater_find_target(handle C.uint64_t, product, channel, version, platform, architecture *C.char) *C.char {
+	if product == nil || channel == nil || version == nil || platform == nil || architecture == nil {
+		withInstance(uint64(handle), codeInvalidArgument, func(*instance) error {
+			return errors.New("product, channel, version, platform, and architecture are required")
+		})
+		return nil
+	}
+	var target core.Target
+	if withInstance(uint64(handle), codeMetadata, func(inst *instance) error {
+		var err error
+		target, err = inst.client.FindTarget(core.TargetQuery{
+			Product: C.GoString(product), Channel: C.GoString(channel),
+			Version: C.GoString(version), Platform: C.GoString(platform),
+			Architecture: C.GoString(architecture),
+		})
+		return err
+	}) == 0 {
+		return nil
+	}
+	return C.CString(target.Name)
+}
+
 //export updater_install_target_after_exit
 func updater_install_target_after_exit(handle C.uint64_t, targetName, installRoot, destination, helperPath *C.char) C.int {
 	if targetName == nil || installRoot == nil || destination == nil || helperPath == nil {

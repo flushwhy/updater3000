@@ -15,7 +15,7 @@ The core is written in Go and uses [The Update Framework (TUF)](https://theupdat
 - Existing regular-file permissions are preserved; new files default to mode 0755.
 - Windows helper executable for replacing a running executable or loaded DLL after the host process exits.
 - Unsafe relative paths, reserved Windows names, symlink escapes, non-regular destinations, and empty payloads are rejected.
-- C ABI for creating an updater context, refreshing metadata, installing a verified target, retrieving errors, and destroying the context.
+- Signed target selection by product, channel, exact version, platform, and architecture through the Go API and C ABI.
 
 The installation operation replaces one verified target file. Windows locked-file updates use the separately packaged helper; the helper waits for the host process to exit and then applies the staged update. It does not automatically restart the application. Archive extraction and package-manager-owned installations remain out of scope.
 
@@ -67,6 +67,26 @@ The initial root is a trust anchor. Provision it with the application through a 
 
 A client instance performs one metadata refresh. Create a new client for a later update check, using the application's provisioned initial root and the same private state directory.
 
+## Signed target selection
+
+Target selection uses the authenticated `custom` object on top-level TUF targets. Each releasable artifact should include:
+
+```json
+{
+  "custom": {
+    "product": "my-app",
+    "channel": "stable",
+    "version": "1.2.3",
+    "platform": "windows",
+    "architecture": "amd64"
+  }
+}
+```
+
+The Go API's `FindTarget` and C ABI's `updater_find_target` require an exact match for all five fields. A missing or duplicate match is an error; the caller must not guess between artifacts. The returned target name is still passed to `InstallTarget`, which downloads and verifies its bytes through TUF before replacing anything.
+
+This first version deliberately selects an exact version rather than guessing which version is newest. Release ordering and update policy remain the host application's decision.
+
 ## C ABI
 
 Include [`include/updater3000.h`](include/updater3000.h). The API uses an opaque 64-bit handle:
@@ -102,6 +122,7 @@ updater_destroy(handle);
 - `updater_create` returns zero on failure. A null targets URL defaults to `<metadata-url>/targets`.
 - `updater_refresh` refreshes TUF metadata. Installation also refreshes automatically if needed.
 - `updater_install_target` takes a TUF target name, an existing installation root, and a slash-separated relative destination.
+- `updater_find_target` returns an allocated target name for an exact signed product/channel/version/platform/architecture match; release it with `updater_free_string` and pass it to `updater_install_target`.
 - Windows: `updater_install_target_after_exit` stages the verified target and starts the separately packaged `updater3000-helper.exe`. The helper waits for the current process to exit, rechecks the staged bytes against the digest passed by the updater, then performs the journaled replacement. It returns when the helper starts, not when installation finishes. Other platforms return an unsupported-operation error.
 - `updater_last_error` returns allocated memory. Release it with `updater_free_string`.
 - `updater_last_error_code` returns an `updater_error_code` value (`INVALID_ARGUMENT`, `IO`, `INITIALIZATION`, `INVALID_HANDLE`, `METADATA`, or `INSTALL`). The message string retains the detailed cause.
