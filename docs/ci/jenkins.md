@@ -8,13 +8,13 @@ Every pull request runs three parallel stages:
 
 | Stage | Jenkins node label | Responsibility |
 |---|---|---|
-| Analysis and security | `analysis` | Formatting, module integrity, `go vet`, race-enabled tests, Go vulnerability checks, and Gitleaks |
+| Analysis and security | `analysis` | Shell syntax, Gitleaks, Go formatting, module integrity, `go vet`, race-enabled tests, and Go vulnerability checks |
 | Linux build | `build` | Native Linux tests, Linux shared library, and C reference host |
 | macOS build | `mac-build` | Native macOS tests, macOS dynamic library, and C reference host |
 
 The Linux stage is intended for the Raspberry Pi agent. The macOS stage is pinned to a Mac agent. The analysis label can be assigned to the Pi initially and moved to a faster/general-purpose analysis worker as the fleet grows.
 
-During the transition from the original C/Lua prototype to the Go core, scripts report a clear skip when a checked-out ref has no `go.mod`. Once the Go core is the project baseline, that compatibility branch can be removed so a missing Go module fails CI.
+During the transition from the original C/Lua prototype to the Go core, the analysis stage always runs shell syntax validation and Gitleaks. It skips only Go-specific checks when a checked-out ref has no `go.mod`. The Linux and macOS build scripts report a clear skip until the Go core and native reference host are present. Once the Go core is the project baseline, remove these compatibility skips so missing Go files or build targets fail CI.
 
 The scripts are kept in `ci/jenkins/` so they can also be run locally and from other CI systems.
 
@@ -102,10 +102,10 @@ Use pull requests for all changes to the protected default branch. Keep changes 
 ## Security expectations for every PR
 
 - No release or TUF signing secrets are available to PR builds.
-- Gitleaks scans the checked-out Git history.
-- `govulncheck` checks reachable Go vulnerabilities.
-- `go vet` and race-enabled tests run on the analysis agent.
-- Native Linux and macOS tests/builds run independently.
+- Gitleaks scans the checked-out Git history even while the Go core is not present.
+- `govulncheck` checks reachable Go vulnerabilities once the Go module exists.
+- `go vet` and race-enabled tests run on the analysis agent once the Go module exists.
+- Native Linux and macOS tests/builds run independently once the Go implementation is the baseline.
 - Tests use deterministic local fixtures; CI must not depend on a public update server or live signing service.
 - A failing or unavailable required agent is not a passing result.
 
