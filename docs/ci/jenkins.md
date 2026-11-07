@@ -113,15 +113,34 @@ Do not put a write-enabled GitHub token in a PR Pipeline environment. Jenkinsfil
 
 Treat every PR checkout and Jenkinsfile as untrusted code. Set the controller executor count to zero; run PR jobs only on dedicated agents that have no release/signing credentials, no production access, no shared privileged Docker/Podman socket, and no sensitive files in their home directories. Use separate OS accounts or disposable workspaces for build jobs, clean workspaces between runs, and restrict agent-to-controller access to the Jenkins remoting channel. Do not reuse the same worker for trusted release signing and untrusted PR builds.
 
-## Commit, merge, and release flow
+## Release Please and maintenance branches
+
+Release Please owns version calculation, changelogs, release PRs, Git tags, and GitHub Releases. Jenkins remains the build/test system; it does not calculate versions.
+
+- `main` is the current development/release line and uses normal SemVer bumps (`fix` → patch, `feat` → minor, breaking change → major).
+- Maintenance lines use `release/1.x`, `release/2.x`, and so on. Create each from the corresponding released major line, then backport fixes with reviewed PRs.
+- The Release Please workflow targets whichever supported branch received the push. Each branch carries its own `.release-please-manifest.json`, so a maintenance release cannot change `main`'s version.
+- Maintenance branches force `always-bump-patch`. Even a backported `feat:` commit produces a patch release on that line; it cannot accidentally advance the maintenance branch's minor or major version.
+- Tags and GitHub Releases use the normal `vX.Y.Z` format across all lines. Keep version tags unique; do not reuse a tag across branches.
+
+The repository starts with `version.txt` and the manifest at `0.0.0` as an unpublished bootstrap baseline. Release Please derives the first real release from Conventional Commits; do not create a `v0.0.0` tag.
+
+### One-time GitHub setup
+
+- Add a repository Actions secret named `RELEASE_PLEASE_TOKEN`. Use a fine-grained PAT or GitHub App token with **Contents: read/write**, **Pull requests: read/write**, and **Issues: read/write** for this repository.
+- In Settings → Actions → General, allow GitHub Actions to create pull requests.
+- Keep the Jenkins GitHub Branch Source webhook enabled and discover both origin PRs and the `main` / `release/**` branches.
+
+The dedicated token is intentional: Release Please-created PRs and tags must be able to trigger downstream CI and webhook consumers. The default `GITHUB_TOKEN` suppresses workflow runs for events it creates. Never expose this token to Jenkins PR jobs or check it into the repository.
+
+### Release flow
 
 1. Create a focused branch and use Conventional Commit messages.
-2. Open a PR with the risk, security impact, ABI impact, tests, and supported-platform impact documented.
-3. Wait for all required Jenkins stages and review. Fixes push to the same PR and trigger a fresh build.
-4. Squash-merge using the reviewed Conventional Commit PR title. Never push directly to the protected default branch.
-5. Version releases with SemVer: patch for compatible fixes, minor for backward-compatible functionality, major for incompatible public API/ABI changes.
-6. Cut a release only from a reviewed commit on the protected default branch. Use an annotated `vX.Y.Z` tag and require a clean, successful full-platform build.
-7. Publish release binaries with checksums and an SBOM. Keep the release draft until a maintainer reviews the exact artifacts and provenance.
-8. TUF metadata/signing keys must remain outside ordinary build agents. Perform root/metadata signing through a separately controlled signing process; never inject long-lived signing keys into PR or general build jobs.
+2. Open a PR and wait for all required Jenkins stages and review.
+3. Squash-merge with a Conventional Commit title. Release Please opens or updates the release PR for that branch.
+4. Review the generated version and changelog, then merge the Release Please PR to create the `vX.Y.Z` tag and GitHub Release.
+5. For a maintenance fix, backport it to the matching `release/X.x` branch. Release Please will create a patch-only release PR for that line.
+6. Build and publish release binaries with checksums and an SBOM only after the tagged source passes the full platform build. Artifact publication is a separate Jenkins/release step; the current Jenkins pipeline validates PRs and archives build outputs but does not yet attach binaries to GitHub Releases.
+7. Keep TUF metadata/signing keys outside ordinary build agents. Perform root/metadata signing through a separately controlled signing process; never inject long-lived signing keys into PR or general build jobs.
 
-The initial Jenkins pipeline validates PRs and archives native build outputs. Automated GitHub release publication and TUF signing are deliberately separate follow-up work; they should only be enabled after the release credentials, artifact retention, and signing procedure are configured and tested.
+Do not treat a GitHub Release as proof that its binaries passed Jenkins. Tag-triggered full-platform build and artifact publication must be configured and verified before claiming automated binary releases.
