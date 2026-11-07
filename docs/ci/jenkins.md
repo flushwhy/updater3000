@@ -25,7 +25,7 @@ Labels describe capabilities, not machine names. Assign multiple labels to a nod
 | Machine / future pool | Labels |
 |---|---|
 | Raspberry Pi (Linux ARM64) | `build linux-build arm64-build analysis` |
-| Mac | `mac-build darwin-build analysis` |
+| Mac | `mac-build darwin-build` |
 | Future Linux x86-64 worker | `build linux-build linux-x64-build analysis` |
 | Future Windows worker | `windows-build windows-x64-build` |
 | Future isolated release worker | `release` |
