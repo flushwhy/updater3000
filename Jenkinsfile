@@ -12,7 +12,7 @@ pipeline {
         stage('Pull request quality') {
             parallel {
                 stage('Analysis and security') {
-                    agent { label 'analysis' }
+                    agent { label 'raspberry-pi' }
                     steps {
                         checkout scm
                         sh 'bash ci/jenkins/analyze.sh'
@@ -25,7 +25,7 @@ pipeline {
                 }
 
                 stage('Linux build') {
-                    agent { label 'build' }
+                    agent { label 'raspberry-pi' }
                     steps {
                         checkout scm
                         sh 'bash ci/jenkins/build-linux.sh'
