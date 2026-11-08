@@ -171,3 +171,9 @@ GitHub Actions tests the Go core on Windows, Linux, and macOS, builds the shared
 3. Release packaging, API/ABI stability policy, licensing, and a tested platform/install-mode support matrix.
 
 Package-manager-owned installations will delegate to their package manager rather than overwrite managed files. GitHub Releases, Gumroad, and generic HTTPS are release sources; none of them replaces TUF's artifact trust checks.
+
+## License
+
+The updater3000 project is licensed under the Apache License 2.0. See
+[`LICENSE`](LICENSE) for the full text. Third-party components retain their
+own licenses; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
