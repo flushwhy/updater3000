@@ -11,7 +11,7 @@ func TestValidateRequestRequiresExactlyOneTargetSelector(t *testing.T) {
 	base := request{
 		MetadataURL: "https://updates.example.com/metadata",
 		TrustedRoot: "root.json",
-		StateDir: "state",
+		StateDir:    "state",
 		InstallRoot: "app",
 		Destination: "app.exe",
 	}
@@ -20,8 +20,11 @@ func TestValidateRequestRequiresExactlyOneTargetSelector(t *testing.T) {
 	}
 	base.TargetName = "windows/amd64/app.exe"
 	base.TargetQuery = &updater.TargetQuery{
-		Product: "app", Channel: "stable", Version: "1.0.0",
-		Platform: "windows", Architecture: "amd64",
+		Product:      "app",
+		Channel:      "stable",
+		Version:      "1.0.0",
+		Platform:     "windows",
+		Architecture: "amd64",
 	}
 	if err := validateRequest(base); err == nil {
 		t.Fatal("expected conflicting target selectors to fail")
@@ -36,7 +39,7 @@ func TestValidateRequestRequiresCompleteTargetQuery(t *testing.T) {
 	req := request{
 		MetadataURL: "https://updates.example.com/metadata",
 		TrustedRoot: "root.json",
-		StateDir: "state",
+		StateDir:    "state",
 		InstallRoot: "app",
 		Destination: "app.exe",
 		TargetQuery: &updater.TargetQuery{Product: "app"},
