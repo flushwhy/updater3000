@@ -22,6 +22,16 @@ The target is authenticated by TUF before the live destination is touched. The c
 
 If the process stops between the two renames, the next install restores the previous file. If the new file was already installed, the next install keeps it and finishes cleanup. Ambiguous or malformed journal state fails closed. This is single-file recovery, not a multi-file transaction or a universal power-loss guarantee.
 
+## Updater state directory
+
+`Config.StateDir` stores cached TUF metadata and verified target files. The host application must provide a directory writable only by the intended application identity and trusted administrators.
+
+- On POSIX systems, updater3000 creates the directory tree with mode `0700` and reapplies that mode to each directory it prepares.
+- On Windows, Go's `os.Chmod` does not establish a restrictive Windows DACL. The host must choose a location whose inherited or explicit ACL grants access only to the application identity and trusted administrators. Do not use a shared or broadly writable directory.
+- Keep the state directory stable between update checks so TUF's persisted metadata versions remain available. Do not share it between unrelated applications or trust roots.
+
+The library does not attempt to rewrite Windows ACLs: the host owns the location and its security policy.
+
 ## Windows locked executables and DLLs
 
 A running executable or loaded DLL may not be renameable on Windows. Use `Client.InstallTargetAfterExit` or the C ABI's `updater_install_target_after_exit`:
