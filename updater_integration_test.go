@@ -26,6 +26,10 @@ type testRepository struct {
 }
 
 func newTestRepository(t *testing.T, targetName string, target []byte, custom ...json.RawMessage) *testRepository {
+	return newTestRepositoryWithTimestampExpiry(t, targetName, target, time.Now().UTC().Add(24*time.Hour), custom...)
+}
+
+func newTestRepositoryWithTimestampExpiry(t *testing.T, targetName string, target []byte, timestampExpiry time.Time, custom ...json.RawMessage) *testRepository {
 	t.Helper()
 	expires := time.Now().UTC().Add(24 * time.Hour)
 
@@ -83,7 +87,7 @@ func newTestRepository(t *testing.T, targetName string, target []byte, custom ..
 		t.Fatal(err)
 	}
 
-	timestamp := metadata.Timestamp(expires)
+	timestamp := metadata.Timestamp(timestampExpiry)
 	timestamp.Signed.Meta["snapshot.json"] = metadataFile(1, snapshotBytes)
 	signMetadata(t, timestamp, timestampKey)
 	timestampBytes, err := timestamp.ToBytes(false)
@@ -178,6 +182,30 @@ func testClient(t *testing.T, repo *testRepository) (*Client, string, func()) {
 		t.Fatal(err)
 	}
 	return client, stateDir, server.Close
+}
+
+func TestTUFRejectsExpiredTimestampBeforeReplacingLiveFile(t *testing.T) {
+	const targetName = "windows/x86_64/MyApp.exe"
+	repo := newTestRepositoryWithTimestampExpiry(t, targetName, []byte("untrusted update"), time.Now().UTC().Add(-time.Hour))
+	client, _, closeServer := testClient(t, repo)
+	defer closeServer()
+
+	installRoot := t.TempDir()
+	destination := filepath.Join(installRoot, "MyApp.exe")
+	if err := os.WriteFile(destination, []byte("previous version"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := client.InstallTarget(targetName, installRoot, "MyApp.exe"); err == nil {
+		t.Fatal("expected expired timestamp metadata to be rejected")
+	}
+	got, err := os.ReadFile(destination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "previous version" {
+		t.Fatalf("live file changed after expired metadata: %q", got)
+	}
 }
 
 func TestTUFRootRotationAndVerifiedInstall(t *testing.T) {
