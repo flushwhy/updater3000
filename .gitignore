@@ -1,10 +1,8 @@
-# Xmake cache
-.xmake/
-build/
+/dist/
+/update-state/
 
 # MacOS Cache
 .DS_Store
-
 
 .vscode/
 
