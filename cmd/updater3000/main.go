@@ -1,271 +1,135 @@
 package main
 
-/*
-#include <stdint.h>
-#include <stdlib.h>
-*/
-import "C"
-
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
-	"sync"
-	"unsafe"
+	"path/filepath"
 
-	core "github.com/flushwhy/updater3000"
+	updater "github.com/flushwhy/updater3000"
 )
 
-const maxRootSize = 512 * 1024
+const maxConfigSize = 1024 * 1024
 
-type instance struct {
-	mu      sync.Mutex
-	client  *core.Client
-	lastErr  string
-	lastCode int
-	closed   bool
+type request struct {
+	MetadataURL      string               `json:"metadata_url"`
+	TargetsURL       string               `json:"targets_url"`
+	TrustedRoot      string               `json:"trusted_root"`
+	StateDir         string               `json:"state_dir"`
+	TargetName       string               `json:"target_name"`
+	TargetQuery      *updater.TargetQuery `json:"target_query"`
+	InstallRoot      string               `json:"install_root"`
+	Destination      string               `json:"destination"`
+	InstallAfterExit bool                 `json:"install_after_exit"`
 }
 
-var handles = struct {
-	sync.RWMutex
-	next       uint64
-	instances  map[uint64]*instance
-	createErr  string
-	createCode int
-}{instances: make(map[uint64]*instance)}
+func main() { os.Exit(run(os.Args[1:])) }
 
-const (
-	codeNone = iota
-	codeInvalidArgument
-	codeIO
-	codeInitialization
-	codeInvalidHandle
-	codeMetadata
-	codeInstall
-)
-
-func setCreateError(err error, code int) {
-	handles.Lock()
-	defer handles.Unlock()
-	if err == nil {
-		handles.createErr = ""
-		handles.createCode = codeNone
-	} else {
-		handles.createErr = err.Error()
-		handles.createCode = code
+func run(args []string) int {
+	if len(args) > 0 && args[0] == "--apply" {
+		if err := runHelper(args); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
 	}
+
+	flags := flag.NewFlagSet("updater3000 install", flag.ContinueOnError)
+	flags.SetOutput(os.Stderr)
+	configPath := flags.String("config", "", "path to the updater request JSON")
+	flags.Usage = func() {
+		fmt.Fprintln(flags.Output(), "Usage: updater3000 install --config <request.json>")
+		flags.PrintDefaults()
+	}
+	if len(args) == 0 || args[0] != "install" {
+		flags.Usage()
+		return 2
+	}
+	if err := flags.Parse(args[1:]); err != nil { return 2 }
+	if *configPath == "" || flags.NArg() != 0 {
+		flags.Usage()
+		return 2
+	}
+	if err := installFromConfig(*configPath); err != nil {
+		fmt.Fprintln(os.Stderr, "updater3000:", err)
+		return 1
+	}
+	return 0
 }
 
-func readTrustedRoot(filename string) ([]byte, error) {
-	file, err := os.Open(filename)
-	if err != nil {
-		return nil, fmt.Errorf("open trusted root: %w", err)
-	}
+func installFromConfig(filename string) error {
+	configPath, err := filepath.Abs(filename)
+	if err != nil { return fmt.Errorf("resolve config path: %w", err) }
+	file, err := os.Open(configPath)
+	if err != nil { return fmt.Errorf("open config: %w", err) }
 	defer file.Close()
 
-	data, err := io.ReadAll(io.LimitReader(file, maxRootSize+1))
-	if err != nil {
-		return nil, fmt.Errorf("read trusted root: %w", err)
+	data, err := io.ReadAll(io.LimitReader(file, maxConfigSize+1))
+	if err != nil { return fmt.Errorf("read config: %w", err) }
+	if len(data) == 0 || len(data) > maxConfigSize {
+		return fmt.Errorf("config must be between 1 byte and %d bytes", maxConfigSize)
 	}
-	if len(data) == 0 || len(data) > maxRootSize {
-		return nil, fmt.Errorf("trusted root must be between 1 byte and %d bytes", maxRootSize)
+	var req request
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil { return fmt.Errorf("decode config: %w", err) }
+	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+		return errors.New("config must contain exactly one JSON object")
 	}
-	return data, nil
-}
+	if err := validateRequest(req); err != nil { return err }
 
-func lookup(id uint64) *instance {
-	handles.RLock()
-	defer handles.RUnlock()
-	return handles.instances[id]
-}
-
-func withInstance(id uint64, failureCode int, action func(*instance) error) C.int {
-	inst := lookup(id)
-	if inst == nil {
-		return 0
+	base := filepath.Dir(configPath)
+	resolve := func(value string) string {
+		if filepath.IsAbs(value) { return value }
+		return filepath.Join(base, value)
 	}
-
-	inst.mu.Lock()
-	defer inst.mu.Unlock()
-	if inst.closed || inst.client == nil {
-		inst.lastErr = "updater handle is closed"
-		inst.lastCode = codeInvalidHandle
-		return 0
-	}
-	if err := action(inst); err != nil {
-		inst.lastErr = err.Error()
-		inst.lastCode = failureCode
-		return 0
-	}
-	inst.lastErr = ""
-	inst.lastCode = codeNone
-	return 1
-}
-
-//export updater_create
-func updater_create(metadataURL, targetsURL, trustedRootPath, stateDir *C.char) C.uint64_t {
-	if metadataURL == nil || trustedRootPath == nil || stateDir == nil {
-		setCreateError(errors.New("metadata URL, trusted root path, and state directory are required"), codeInvalidArgument)
-		return 0
-	}
-
-	root, err := readTrustedRoot(C.GoString(trustedRootPath))
-	if err != nil {
-		setCreateError(err, codeIO)
-		return 0
-	}
-
-	targets := ""
-	if targetsURL != nil {
-		targets = C.GoString(targetsURL)
-	}
-	client, err := core.New(core.Config{
-		MetadataURL: C.GoString(metadataURL),
-		TargetsURL:  targets,
-		TrustedRoot: root,
-		StateDir:    C.GoString(stateDir),
+	root, err := os.ReadFile(resolve(req.TrustedRoot))
+	if err != nil { return fmt.Errorf("read trusted root: %w", err) }
+	client, err := updater.New(updater.Config{
+		MetadataURL: req.MetadataURL, TargetsURL: req.TargetsURL,
+		TrustedRoot: root, StateDir: resolve(req.StateDir),
 	})
-	if err != nil {
-		setCreateError(err, codeInitialization)
-		return 0
+	if err != nil { return fmt.Errorf("initialize updater: %w", err) }
+
+	targetName := req.TargetName
+	if req.TargetQuery != nil {
+		target, err := client.FindTarget(*req.TargetQuery)
+		if err != nil { return fmt.Errorf("select update: %w", err) }
+		targetName = target.Name
 	}
-
-	handles.Lock()
-	defer handles.Unlock()
-	handles.next++
-	if handles.next == 0 {
-		handles.next++
-	}
-	id := handles.next
-	handles.instances[id] = &instance{client: client}
-	handles.createErr = ""
-	handles.createCode = codeNone
-	return C.uint64_t(id)
-}
-
-//export updater_refresh
-func updater_refresh(handle C.uint64_t) C.int {
-	return withInstance(uint64(handle), codeMetadata, func(inst *instance) error {
-		return inst.client.Refresh()
-	})
-}
-
-//export updater_install_target
-func updater_install_target(handle C.uint64_t, targetName, installRoot, destination *C.char) C.int {
-	if targetName == nil || installRoot == nil || destination == nil {
-		return withInstance(uint64(handle), codeInvalidArgument, func(*instance) error {
-			return errors.New("target name, installation root, and destination are required")
-		})
-	}
-	return withInstance(uint64(handle), codeInstall, func(inst *instance) error {
-		return inst.client.InstallTarget(
-			C.GoString(targetName),
-			C.GoString(installRoot),
-			C.GoString(destination),
-		)
-	})
-}
-
-//export updater_find_target
-func updater_find_target(handle C.uint64_t, product, channel, version, platform, architecture *C.char) *C.char {
-	if product == nil || channel == nil || version == nil || platform == nil || architecture == nil {
-		withInstance(uint64(handle), codeInvalidArgument, func(*instance) error {
-			return errors.New("product, channel, version, platform, and architecture are required")
-		})
+	installRoot := resolve(req.InstallRoot)
+	if req.InstallAfterExit {
+		executable, err := os.Executable()
+		if err != nil { return fmt.Errorf("resolve updater executable: %w", err) }
+		if err := client.InstallTargetAfterExit(targetName, installRoot, req.Destination, executable); err != nil {
+			return fmt.Errorf("schedule verified update: %w", err)
+		}
+		fmt.Printf("Update staged for %s; installation will finish after this process exits.\n", req.Destination)
 		return nil
 	}
-	var target core.Target
-	if withInstance(uint64(handle), codeMetadata, func(inst *instance) error {
-		var err error
-		target, err = inst.client.FindTarget(core.TargetQuery{
-			Product: C.GoString(product), Channel: C.GoString(channel),
-			Version: C.GoString(version), Platform: C.GoString(platform),
-			Architecture: C.GoString(architecture),
-		})
-		return err
-	}) == 0 {
-		return nil
+	if err := client.InstallTarget(targetName, installRoot, req.Destination); err != nil {
+		return fmt.Errorf("install verified update: %w", err)
 	}
-	return C.CString(target.Name)
+	fmt.Printf("Installed %s\n", req.Destination)
+	return nil
 }
 
-//export updater_install_target_after_exit
-func updater_install_target_after_exit(handle C.uint64_t, targetName, installRoot, destination, helperPath *C.char) C.int {
-	if targetName == nil || installRoot == nil || destination == nil || helperPath == nil {
-		return withInstance(uint64(handle), codeInvalidArgument, func(*instance) error {
-			return errors.New("target name, installation root, destination, and helper path are required")
-		})
+func validateRequest(req request) error {
+	if req.MetadataURL == "" || req.TrustedRoot == "" || req.StateDir == "" || req.InstallRoot == "" || req.Destination == "" {
+		return errors.New("metadata_url, trusted_root, state_dir, install_root, and destination are required")
 	}
-	return withInstance(uint64(handle), codeInstall, func(inst *instance) error {
-		return inst.client.InstallTargetAfterExit(
-			C.GoString(targetName),
-			C.GoString(installRoot),
-			C.GoString(destination),
-			C.GoString(helperPath),
-		)
-	})
+	if (req.TargetName == "") == (req.TargetQuery == nil) {
+		return errors.New("provide exactly one of target_name or target_query")
+	}
+	if req.TargetQuery != nil {
+		q := req.TargetQuery
+		if q.Product == "" || q.Channel == "" || q.Version == "" || q.Platform == "" || q.Architecture == "" {
+			return errors.New("target_query requires product, channel, version, platform, and architecture")
+		}
+	}
+	return nil
 }
-
-//export updater_last_error
-func updater_last_error(handle C.uint64_t) *C.char {
-	id := uint64(handle)
-	if id == 0 {
-		handles.RLock()
-		message := handles.createErr
-		handles.RUnlock()
-		return C.CString(message)
-	}
-	inst := lookup(id)
-	if inst == nil {
-		return C.CString("invalid updater handle")
-	}
-	inst.mu.Lock()
-	message := inst.lastErr
-	inst.mu.Unlock()
-	return C.CString(message)
-}
-
-//export updater_last_error_code
-func updater_last_error_code(handle C.uint64_t) C.int {
-	id := uint64(handle)
-	if id == 0 {
-		handles.RLock()
-		code := handles.createCode
-		handles.RUnlock()
-		return C.int(code)
-	}
-	inst := lookup(id)
-	if inst == nil {
-		return C.int(codeInvalidHandle)
-	}
-	inst.mu.Lock()
-	code := inst.lastCode
-	inst.mu.Unlock()
-	return C.int(code)
-}
-
-//export updater_free_string
-func updater_free_string(value *C.char) {
-	if value != nil {
-		C.free(unsafe.Pointer(value))
-	}
-}
-
-//export updater_destroy
-func updater_destroy(handle C.uint64_t) {
-	id := uint64(handle)
-	handles.Lock()
-	inst := handles.instances[id]
-	delete(handles.instances, id)
-	handles.Unlock()
-
-	if inst != nil {
-		inst.mu.Lock()
-		inst.closed = true
-		inst.client = nil
-		inst.mu.Unlock()
-	}
-}
-
-func main() {}
