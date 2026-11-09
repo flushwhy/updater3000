@@ -15,7 +15,7 @@ pipeline {
                     agent { label 'build && unix' }
                     steps {
                         checkout scm
-                        sh 'ci/jenkins/run-in-container.sh bash -c "bash ci/jenkins/analyze.sh && bash ci/jenkins/build-linux.sh"'
+                        sh 'bash ci/jenkins/run-in-container.sh bash -c "bash ci/jenkins/analyze.sh && bash ci/jenkins/build-linux.sh"'
                     }
                     post {
                         always {
