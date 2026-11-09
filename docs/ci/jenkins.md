@@ -1,6 +1,6 @@
 # Jenkins CI and release policy
 
-Jenkins is the CI system of record for updater3000. Linux PR validation bootstraps pinned tools into a temporary directory on the agent; macOS validation stays native.
+Jenkins is the CI system of record for updater3000. Platform agents act as reusable runners; Jenkins provisions the pinned Go toolchain and keeps its installation in the agent tool cache.
 
 ## Current PR pipeline
 
@@ -8,16 +8,25 @@ Every pull request runs two parallel stages:
 
 | Stage | Jenkins node label | Responsibility |
 |---|---|---|
-| Linux quality and build | `build && linux` | Temporary Go 1.25.0, Gitleaks 8.24.3, Zig C toolchain, `govulncheck`, formatting, module integrity, `go vet`, race-enabled tests, Linux shared library, and C reference host |
-| macOS build | `mac-build && unix` | Native macOS tests, macOS dynamic library, and C reference host |
+| Linux quality and build | `build && linux` | Go 1.25.0, Gitleaks 8.24.3, `govulncheck` 1.2.0, formatting, module integrity, `go vet`, race-enabled tests, Linux shared library, and C reference host |
+| macOS build | `mac-build && unix` | Go 1.25.0, native macOS tests, macOS dynamic library, and C reference host |
 
-The Linux stage runs `ci/jenkins/bootstrap-linux.sh`. It downloads pinned Go, Gitleaks, and Zig releases, verifies their published SHA-256 checksums, installs pinned `govulncheck` into the same temporary tool directory, and runs all checks with temporary Go caches. The directory is removed when the stage exits. No container runtime, host Go installation, host C compiler, or system-wide package installation is required.
+The Jenkinsfile uses the Jenkins Go tool installation named `Go 1.25.0`. Configure it once under **Manage Jenkins → Tools → Go installations**:
+- Name: `Go 1.25.0`
+- Install automatically: enabled
+- Version: `1.25.0`
 
-The Linux bootstrap supports x86-64 and ARM64. It needs basic agent utilities (Bash, curl, tar, xz, sha256sum, sed, grep, and tr), outbound HTTPS access to go.dev, ziglang.org, GitHub Releases, the Go module proxy, and the Go vulnerability database, plus enough temporary disk space for downloaded toolchains and Go caches. Toolchains are downloaded on each clean run rather than cached in a container image.
+The Go tool plugin installs the pinned toolchain on each agent and reuses that installation for later builds. Go's module and build caches remain in the agent's normal Go cache directories. Gitleaks and govulncheck are installed at pinned versions with `go install`; their binaries and Go's build cache are reused from the agent home directory. No per-build toolchain bootstrap, temporary tool directory, container runtime, Zig download, or system-wide Go installation is used.
 
-The macOS stage stays native because a Linux toolchain cannot produce or test a native macOS dynamic library. It continues to use Go's toolchain selection for Go 1.25.0. The Mac agent needs Go 1.21+ as a bootstrap, Git, and Xcode Command Line Tools / Apple Clang.
+Linux agents need Bash, Git, a native C compiler available as `cc`, and the standard Go toolchain prerequisites. macOS agents need Xcode Command Line Tools / Apple Clang. Keep agent homes and Go caches persistent between jobs; clean the workspace, not the tool cache.
 
-Run locally on Linux with `bash ci/jenkins/bootstrap-linux.sh bash -c "bash ci/jenkins/analyze.sh && bash ci/jenkins/build-linux.sh"`. On macOS, run `bash ci/jenkins/build-macos.sh`.
+Run locally after installing Go 1.25.0, Gitleaks 8.24.3, and govulncheck 1.2.0 with `go install`:
+```sh
+export PATH="$(go env GOPATH)/bin:$PATH"
+bash ci/jenkins/analyze.sh
+bash ci/jenkins/build-linux.sh
+``
+On macOS, run `bash ci/jenkins/build-macos.sh`.
 
 ## Agent labels
 
@@ -25,13 +34,13 @@ Labels describe capabilities, not machine names.
 
 | Machine / future pool | Labels |
 |---|---|
-| Raspberry Pi (Linux ARM64) | `build`, `lowpower` |
-| Mac | `mac-build` |
-| Future Linux x86-64 worker | `build` |
-| Future Windows worker | `windows-build windows-x64-build` |
+| Raspberry Pi (Linux ARM64) | `build`, `linux`, `lowpower` |
+| Mac | `mac-build`, `unix` |
+| Future Linux x86-64 worker | `build`, `linux` |
+| Future Windows worker | `windows-build`, `windows-x64-build` |
 | Future isolated release worker | `release` |
 
-Keep executors modest on small machines. The Linux bootstrap downloads a compiler toolchain and Go dependencies, so avoid concurrent memory-heavy jobs on the Pi. Jenkins queues work when no matching executor is idle. Add a dedicated stage and native script for each new platform; do not call cross-compilation a native test.
+Keep executors modest on small machines. Jenkins queues work when no matching executor is idle. Add a dedicated stage and native script for each new platform; do not call cross-compilation a native test.
 
 ## Jenkins controller layout
 
@@ -55,7 +64,7 @@ Use a Multibranch Pipeline with GitHub Branch Source:
 - Configure GitHub credentials in Branch Source, not the Jenkinsfile.
 - Require Jenkins PR status in branch protection after the first successful end-to-end run.
 
-Required Jenkins capabilities are Pipeline/Declarative Pipeline, Git, GitHub Branch Source, and Credentials Binding.
+Required Jenkins capabilities are Pipeline/Declarative Pipeline, Git, GitHub Branch Source, Credentials Binding, and the Go plugin.
 
 ## PR and commit conventions
 
