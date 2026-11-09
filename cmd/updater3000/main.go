@@ -13,7 +13,10 @@ import (
 	updater "github.com/flushwhy/updater3000"
 )
 
-const maxConfigSize = 1024 * 1024
+const (
+	maxConfigSize = 1024 * 1024
+	maxTrustedRootSize = 512 * 1024
+)
 
 type request struct {
 	MetadataURL      string               `json:"metadata_url"`
