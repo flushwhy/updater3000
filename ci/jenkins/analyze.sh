@@ -9,10 +9,6 @@ bash -n ci/jenkins/analyze.sh ci/jenkins/build-linux.sh ci/jenkins/build-macos.s
 echo "== Secret scanning =="
 gitleaks git . --redact --exit-code 1
 
-if [[ ! -f go.mod ]]; then
-    echo "Go core is not present on this ref yet; Go-specific analysis is skipped. Shell and secret checks still ran."
-    exit 0
-fi
 
 echo "== Go toolchain =="
 go version

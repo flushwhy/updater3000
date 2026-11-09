@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ ! -f go.mod ]]; then
-    echo "Go core is not present on this ref yet; Linux build is skipped during the prototype-to-core transition."
-    exit 0
-fi
 
 mkdir -p dist
 

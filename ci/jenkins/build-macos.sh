@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ ! -f go.mod ]]; then
-    echo "Go core is not present on this ref yet; macOS build is skipped during the prototype-to-core transition."
-    exit 0
-fi
 
 # Let Go select the repository's pinned toolchain instead of trusting the host version.
 export GOTOOLCHAIN=go1.25.0
