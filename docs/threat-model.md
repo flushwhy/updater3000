@@ -73,7 +73,7 @@ The current Go core provides:
 - Add a native Windows integration test for a genuinely loaded DLL; the current helper test exercises replacement of a locked executable file.
 - Add safe archive extraction if archive-based releases are supported.
 - Add package-manager detection/delegation or explicitly reject those install modes.
-- Build and execute a C ABI smoke test against each produced DLL/SO/dylib; current Jenkins scripts only compile the reference host on Linux/macOS and do not run it.
+- Exercise the standalone CLI end to end against a local signed TUF repository on each native platform.
 - Document Windows state-directory ACL assumptions; POSIX mode bits alone do not define Windows ACLs.
 
 ## Key custody and recovery
