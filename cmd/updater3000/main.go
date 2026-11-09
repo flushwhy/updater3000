@@ -91,8 +91,15 @@ func installFromConfig(filename string) error {
 		if filepath.IsAbs(value) { return value }
 		return filepath.Join(base, value)
 	}
-	root, err := os.ReadFile(resolve(req.TrustedRoot))
-	if err != nil { return fmt.Errorf("read trusted root: %w", err) }
+	rootFile, err := os.Open(resolve(req.TrustedRoot))
+	if err != nil { return fmt.Errorf("open trusted root: %w", err) }
+	root, readErr := io.ReadAll(io.LimitReader(rootFile, maxTrustedRootSize+1))
+	closeErr := rootFile.Close()
+	if readErr != nil { return fmt.Errorf("read trusted root: %w", readErr) }
+	if closeErr != nil { return fmt.Errorf("close trusted root: %w", closeErr) }
+	if len(root) == 0 || len(root) > maxTrustedRootSize {
+		return fmt.Errorf("trusted root must be between 1 byte and %d bytes", maxTrustedRootSize)
+	}
 	client, err := updater.New(updater.Config{
 		MetadataURL: req.MetadataURL, TargetsURL: req.TargetsURL,
 		TrustedRoot: root, StateDir: resolve(req.StateDir),
@@ -128,6 +135,12 @@ func validateRequest(req request) error {
 	}
 	if (req.TargetName == "") == (req.TargetQuery == nil) {
 		return errors.New("provide exactly one of target_name or target_query")
+	}
+	if req.InstallAfterExit && req.WaitPID <= 0 {
+		return errors.New("wait_pid must be a positive host process ID when install_after_exit is true")
+	}
+	if !req.InstallAfterExit && req.WaitPID != 0 {
+		return errors.New("wait_pid is only valid when install_after_exit is true")
 	}
 	if req.TargetQuery != nil {
 		q := req.TargetQuery
