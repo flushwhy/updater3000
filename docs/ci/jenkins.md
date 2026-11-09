@@ -1,22 +1,25 @@
 # Jenkins CI and release policy
 
-Jenkins is the CI system of record for updater3000. The pipeline is intentionally split by capability so new machines can be added without tying jobs to hostnames.
+Jenkins is the CI system of record for updater3000. The pipeline uses containerized Linux tooling and a native Mac agent so host Go versions cannot drift between Linux workers.
 
 ## Current PR pipeline
 
-Every pull request runs three parallel stages:
+Every pull request runs two parallel stages:
 
 | Stage | Jenkins node label | Responsibility |
 |---|---|---|
-| Analysis and security | `build` | Shell syntax, Gitleaks, Go formatting, module integrity, `go vet`, race-enabled tests, and Go vulnerability checks |
-| Linux build | `build` | Native Linux tests, Linux shared library, and C reference host |
+| Linux quality and build | `build` | Pinned Go toolchain, Gitleaks, formatting, module integrity, `go vet`, race-enabled tests, vulnerability checks, Linux shared library, and C reference host |
 | macOS build | `mac-build` | Native macOS tests, macOS dynamic library, and C reference host |
 
-Both the analysis and Linux build stages target `build`, so they can run on the same Linux worker pool. The macOS stage targets `mac-build`. Assign `build` and `lowpower` to the Raspberry Pi; its two executors allow the analysis and Linux build stages to run concurrently.
+The Linux stage builds and runs `ci/jenkins/Dockerfile` through `ci/jenkins/run-in-container.sh`. The image pins Go 1.25.0 and Gitleaks 8.24.3 and includes the C compiler and `govulncheck`. Podman is preferred; Docker is also supported. The image is cached by the local container runtime and rebuilt only when its Dockerfile or base image changes.
 
-During the transition from the original C/Lua prototype to the Go core, the analysis stage always runs shell syntax validation and Gitleaks. It skips only Go-specific checks when a checked-out ref has no `go.mod`. The Linux and macOS build scripts report a clear skip until the Go core and native reference host are present. Once the Go core is the project baseline, remove these compatibility skips so missing Go files or build targets fail CI.
+The Raspberry Pi needs only a container runtime, Git, and the `build` / `lowpower` labels. It does not need a host Go installation, Gitleaks, or a host C toolchain. Its two executors are sufficient for this Linux stage and other small jobs, but the combined stage intentionally uses one executor rather than building the same image twice in parallel.
 
-The scripts are kept in `ci/jenkins/` so they can also be run locally and from other CI systems.
+The macOS stage stays native because a Linux container cannot produce or test a native macOS dynamic library. It sets `GOTOOLCHAIN=go1.25.0`, allowing Go's toolchain selection to download and use the exact project version instead of relying on the host's default Go version. The Mac agent needs a Go bootstrap version new enough to support automatic toolchain selection (Go 1.21+), Git, and Xcode Command Line Tools / Apple Clang.
+
+During the transition from the original C/Lua prototype to the Go core, scripts skip Go-specific work when a checked-out ref has no `go.mod`. Once the Go core is the project baseline, remove these compatibility skips so missing Go files or build targets fail CI.
+
+The scripts can be run locally. On Linux, run `ci/jenkins/run-in-container.sh bash ci/jenkins/analyze.sh` or pass multiple commands through `bash -c`. On macOS, run `bash ci/jenkins/build-macos.sh`.
 
 ## Agent labels
 
@@ -26,7 +29,7 @@ Labels describe capabilities, not machine names. Assign multiple labels to a nod
 |---|---|
 | Raspberry Pi (Linux ARM64) | `build`, `lowpower` |
 | Mac | `mac-build` |
-| Future Linux x86-64 worker | `linux-x64-build analysis` |
+| Future Linux x86-64 worker | `build` |
 | Future Windows worker | `windows-build windows-x64-build` |
 | Future isolated release worker | `release` |
 
@@ -58,26 +61,23 @@ Use a Multibranch Pipeline with GitHub Branch Source:
 - Configure the GitHub credential in the Branch Source configuration, not in the Jenkinsfile.
 - Require the Jenkins PR status in branch protection after the first successful end-to-end run.
 
-Required Jenkins capabilities are Pipeline/Declarative Pipeline, Git, GitHub Branch Source, and Credentials Binding. Install tools on agents rather than downloading unpinned binaries during a build.
+Required Jenkins capabilities are Pipeline/Declarative Pipeline, Git, GitHub Branch Source, and Credentials Binding.
 
 ### Agent prerequisites
 
-All build agents:
+Linux `build` agents:
 
-- Go 1.25.x (matching the module's declared toolchain).
-- Git and a C compiler.
-- Network access to the Go module proxy and the vulnerability database.
-- Gitleaks installed and available on the `build` agent.
+- Podman or Docker.
+- Git.
+- Network access to the Go module proxy, Gitleaks release download, and vulnerability database when the CI image is first built / checks run.
 
-Linux ARM64:
+macOS `mac-build` agent:
 
-- GCC or Clang with the standard C development toolchain.
-
-macOS:
-
+- Go 1.21+ as a bootstrap for automatic toolchain selection.
+- Git.
 - Xcode Command Line Tools / Apple Clang.
 
-Keep Go and scanner versions consistent across agents. Record toolchain upgrades in a normal reviewed PR.
+No host Go version, Gitleaks installation, or C compiler is required on Linux agents. Keep the image's Go and scanner versions pinned in `ci/jenkins/Dockerfile`; update them through a reviewed PR.
 
 ## PR and commit conventions
 
@@ -104,7 +104,7 @@ Use pull requests for all changes to the protected default branch. Keep changes 
 - No release or TUF signing secrets are available to PR builds.
 - Gitleaks scans the checked-out Git history even while the Go core is not present.
 - `govulncheck` checks reachable Go vulnerabilities once the Go module exists.
-- `go vet` and race-enabled tests run on the analysis agent once the Go module exists.
+- `go vet` and race-enabled tests run on the Linux analysis stage once the Go module exists.
 - Native Linux and macOS tests/builds run independently once the Go implementation is the baseline.
 - Tests use deterministic local fixtures; CI must not depend on a public update server or live signing service.
 - A failing or unavailable required agent is not a passing result.

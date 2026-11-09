@@ -11,24 +11,11 @@ pipeline {
     stages {
         stage('Pull request quality') {
             parallel {
-                stage('Analysis and security') {
+                stage('Linux quality and build') {
                     agent { label 'build' }
                     steps {
                         checkout scm
-                        sh 'bash ci/jenkins/analyze.sh'
-                    }
-                    post {
-                        always {
-                            archiveArtifacts artifacts: 'dist/**', allowEmptyArchive: true, fingerprint: true
-                        }
-                    }
-                }
-
-                stage('Linux build') {
-                    agent { label 'build' }
-                    steps {
-                        checkout scm
-                        sh 'bash ci/jenkins/build-linux.sh'
+                        sh 'ci/jenkins/run-in-container.sh bash -c "bash ci/jenkins/analyze.sh && bash ci/jenkins/build-linux.sh"'
                     }
                     post {
                         always {
