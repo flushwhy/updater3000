@@ -8,11 +8,9 @@ fi
 
 if command -v podman >/dev/null 2>&1; then
     runtime=podman
-    pull_policy=never
     volume="$PWD:/workspace:Z"
 elif command -v docker >/dev/null 2>&1; then
     runtime=docker
-    pull_policy=false
     volume="$PWD:/workspace"
 else
     echo "A Podman or Docker runtime is required on this Jenkins agent." >&2
@@ -20,7 +18,7 @@ else
 fi
 
 image=updater3000-ci:go1.25.0
-"$runtime" build --pull="$pull_policy" --tag "$image" --file ci/jenkins/Dockerfile .
+"$runtime" build --tag "$image" --file ci/jenkins/Dockerfile .
 
 mkdir -p dist
 exec "$runtime" run --rm \
