@@ -266,6 +266,32 @@ func TestTUFRejectsTamperedTargetBeforeReplacingLiveFile(t *testing.T) {
 	}
 }
 
+func TestFindTargetRejectsEveryMetadataFieldMismatch(t *testing.T) {
+	const targetName = "windows/x86_64/MyApp.exe"
+	custom := json.RawMessage(`{"product":"my-app","channel":"stable","version":"1.2.3","platform":"windows","architecture":"amd64"}`)
+	repo := newTestRepository(t, targetName, []byte("trusted payload"), custom)
+
+	tests := []struct {
+		name string
+		query TargetQuery
+	}{
+		{"product", TargetQuery{Product: "other-app", Channel: "stable", Version: "1.2.3", Platform: "windows", Architecture: "amd64"}},
+		{"channel", TargetQuery{Product: "my-app", Channel: "beta", Version: "1.2.3", Platform: "windows", Architecture: "amd64"}},
+		{"version", TargetQuery{Product: "my-app", Channel: "stable", Version: "1.2.4", Platform: "windows", Architecture: "amd64"}},
+		{"platform", TargetQuery{Product: "my-app", Channel: "stable", Version: "1.2.3", Platform: "linux", Architecture: "amd64"}},
+		{"architecture", TargetQuery{Product: "my-app", Channel: "stable", Version: "1.2.3", Platform: "windows", Architecture: "arm64"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, _, closeServer := testClient(t, repo)
+			defer closeServer()
+			if target, err := client.FindTarget(tt.query); err == nil {
+				t.Fatalf("mismatched metadata selected target: %+v", target)
+			}
+		})
+	}
+}
+
 func TestFindTargetUsesSignedTUFCustomMetadata(t *testing.T) {
 	const targetName = "windows/x86_64/MyApp.exe"
 	custom := json.RawMessage(`{"product":"my-app","channel":"stable","version":"1.2.3","platform":"windows","architecture":"amd64"}`)
