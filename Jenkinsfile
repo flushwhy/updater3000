@@ -10,7 +10,7 @@ pipeline {
         stage('Pull request quality') {
             parallel {
                 stage('Linux quality and build') {
-                    agent { label 'build && unix' }
+                    agent { label 'build && linux' }
                     steps {
                         checkout scm
                         sh 'bash ci/jenkins/bootstrap-linux.sh bash -c "bash ci/jenkins/analyze.sh && bash ci/jenkins/build-linux.sh"'
