@@ -38,7 +38,7 @@ This model covers repository metadata and artifacts through installation. It doe
 | Partial download or failed replacement | Stage and verify before replacing the live destination |
 | Concurrent install calls | Serialize installation within an updater context |
 | Package-manager-owned install | Refuse or delegate; never silently overwrite manager-owned files |
-| Crash or power loss | Durable transaction/recovery design is still required for multi-file updates |
+| Interrupted single-file replacement | Journaled recovery restores the old or keeps the committed new file; ambiguous state fails closed. Multi-file rollback and universal power-loss guarantees are out of scope |
 
 ## Security invariants
 
@@ -60,7 +60,8 @@ The current Go core provides:
 - HTTPS-only repository URLs and redirects, a default request timeout, and a configurable 512 MiB target cap.
 - TUF target length/hash verification.
 - A POSIX updater-state directory permission restriction (0700).
-- A staged single-file replacement using `os.Root`, with path traversal and symlink-escape protection.
+- A staged, journaled single-file replacement using `os.Root`, with path traversal and symlink-escape protection.
+- Recovery tests for interrupted single-file replacement states, including fail-closed handling of ambiguous or missing-file states.
 - Per-context install serialization.
 - A C ABI with opaque handles, error codes, and explicit error-string ownership.
 - Tests for root-key rotation, valid installation, tampered-target rejection, path safety, and cross-platform Go builds.
@@ -69,11 +70,10 @@ The current Go core provides:
 
 - Add tests for expired metadata, rollback/freeze attempts, delegated roles, insufficient signature thresholds, and wrong product/channel/platform metadata.
 - Define and enforce the target custom-metadata schema for product, channel, version, OS, architecture, ABI, and install mode.
-- Add transaction journaling and recovery for interrupted multi-file updates.
-- Add a tested Windows locked-file handoff for running executables and loaded DLLs.
+- Add a native Windows integration test for a genuinely loaded DLL; the current helper test exercises replacement of a locked executable file.
 - Add safe archive extraction if archive-based releases are supported.
 - Add package-manager detection/delegation or explicitly reject those install modes.
-- Add a small C host smoke test for the produced DLL/SO/dylib.
+- Execute the C reference host against each produced DLL/SO/dylib; current scripts compile the host but do not run a cross-platform ABI smoke test.
 - Document Windows state-directory ACL assumptions; POSIX mode bits alone do not define Windows ACLs.
 
 ## Key custody and recovery
