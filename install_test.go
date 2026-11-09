@@ -91,6 +91,38 @@ func TestRecoverBeforeOldFileMoveKeepsOldFile(t *testing.T) {
 	if string(got) != "old" { t.Fatalf("recovered file = %q", got) }
 }
 
+func TestRecoverRejectsJournalWithEscapingPaths(t *testing.T) {
+	dir := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside.tmp")
+	if err := os.WriteFile(outside, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+
+	journal := ".app.exe.updater-0123456789abcdef01234567.txn"
+	data := "app.exe\n../outside.tmp\n.app.exe.updater-0123456789abcdef01234567.bak\ntrue\n"
+	if err := os.WriteFile(filepath.Join(dir, journal), []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := recoverTransactions(root, ".", "app.exe"); err == nil {
+		t.Fatal("expected journal path traversal to be rejected")
+	}
+	got, err := os.ReadFile(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "keep" {
+		t.Fatalf("outside file changed: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, journal)); err != nil {
+		t.Fatalf("invalid journal should remain for manual recovery: %v", err)
+	}
+}
+
 func TestRecoverRejectsAmbiguousTransaction(t *testing.T) {
 	dir := t.TempDir()
 	for name, data := range map[string]string{
