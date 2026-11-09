@@ -4,13 +4,13 @@
 
 ## Goal
 
-updater3000 is a reusable client-side update library embedded by applications. It is not a hosted updater service and does not require applications to register with a central service.
+updater3000 is a standalone client-side updater executable launched by applications. It is not a hosted updater service and does not require applications to register with a central service.
 
 The core owns update trust, artifact verification, staging, and installation. The host owns product identity, UI, update policy, and the trusted initial root.
 
 ## Architecture decision
 
-The active core is Go, using the maintained `github.com/theupdateframework/go-tuf/v2` client for update metadata and key lifecycle. A C-compatible ABI is the integration boundary so C, C++, Odin, and other FFI-capable hosts can use the same implementation.
+The active core is Go, using the maintained `github.com/theupdateframework/go-tuf/v2` client for update metadata and key lifecycle. A small JSON request file is the integration boundary for applications on every supported platform. The Go package remains available to Go applications.
 
 ```
 Host application
@@ -23,7 +23,7 @@ Host application
         └── release-source integration (planned)
 ```
 
-Lua is no longer required for the update path. Application-specific behavior belongs in the host API; it must not be able to bypass verification or filesystem policy. No separate JSON configuration file is required. TUF's signed repository metadata is JSON because that is part of the TUF protocol, not a host configuration format.
+Lua is no longer required for the update path. Application-specific behavior belongs in the host API; it must not be able to bypass verification or filesystem policy. The executable accepts a bounded JSON request file. TUF's signed repository metadata is separate JSON defined by the TUF protocol.
 
 ## Trust and signing
 
@@ -58,7 +58,7 @@ A valid entitlement or successful HTTPS request is not proof that an artifact is
 - Download and authenticate target bytes before changing the live installation.
 - Validate relative destination paths and prevent filesystem escapes.
 - Stage and replace a single file inside an application-owned installation root.
-- Return structured errors through the Go API and C ABI.
+- Return clear process exit codes and error messages through the executable; retain the Go API for Go callers.
 
 A release source may locate metadata and artifacts, but it cannot declare arbitrary bytes trusted. The core's trust policy remains authoritative.
 
@@ -91,9 +91,9 @@ The Go package currently provides:
 - Verified target retrieval.
 - Journaled, staged replacement of one file beneath an existing application-owned root, using Go's `os.Root` APIs to prevent path traversal and symlink escapes.
 - Recovery of interrupted single-file replacements on the next install.
-- A Windows helper executable for applying a verified staged target after the host process exits.
-- A C ABI for context creation, refresh, install, error retrieval, and destruction.
-- Jenkins runs Linux analysis/tests and Linux shared-library/C-host builds, macOS tests and dynamic-library/C-host builds, and native Windows Go tests. The Windows stage does not yet build the DLL or C reference host.
+- A Windows self-helper mode in the same updater executable for applying a verified staged target after the host process exits.
+- A standalone CLI for target selection and verified installation, plus the Go API.
+- Jenkins runs Linux analysis/tests and CGO-free executable builds, native macOS tests and executable builds, and native Windows tests and executable builds.
 
 Current limitations:
 
@@ -101,7 +101,7 @@ Current limitations:
 - There is no multi-file transaction journal or rollback across a group of files. Single-file recovery is implemented; power-loss durability still depends on platform/filesystem semantics.
 - The Windows helper test currently exercises a genuinely locked executable file; an end-to-end test with a loaded DLL is still needed before claiming full locked-file coverage.
 - No archive extraction, provider adapters, package-manager detection, or entitlement integration is implemented.
-- The C ABI is synchronous and does not yet expose progress callbacks or cancellation.
+- The CLI currently runs synchronously and does not expose progress callbacks or cancellation.
 - TUF integration tests cover root rotation, valid installation, tampered-target rejection, expired timestamp rejection, malformed signed custom metadata, and mismatches for product, channel, version, platform, and architecture. Rollback/freeze, delegated-role, and insufficient-threshold scenarios still need coverage. Single-file recovery is covered separately by deterministic transaction tests.
 - The original C/Lua prototype is obsolete and should not be treated as a supported implementation.
 
