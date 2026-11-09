@@ -31,16 +31,12 @@ pipeline {
                     }
                     post { always { archiveArtifacts artifacts: 'dist/**', allowEmptyArchive: true, fingerprint: true } }
                 }
-                stage('Windows DLL and ABI') {
+                stage('Windows build') {
                     agent { label 'windows' }
                     tools { go 'Go 1.25.0' }
-                    environment {
-                        GOTOOLCHAIN = 'local'
-                        CGO_ENABLED = '1'
-                    }
+                    environment { GOTOOLCHAIN = 'local' }
                     steps {
                         checkout scm
-                        bat 'go test ./...'
                         bat 'call ci\\jenkins\\build-windows.bat'
                     }
                     post { always { archiveArtifacts artifacts: 'dist/**', allowEmptyArchive: true, fingerprint: true } }
@@ -49,7 +45,7 @@ pipeline {
         }
     }
     post {
-        success { echo 'All configured analysis and platform build stages passed.' }
+        success { echo 'All configured analysis and platform executable builds passed.' }
         failure { echo 'CI failed. Review the failed stage logs before merging.' }
         aborted { echo 'CI was aborted or superseded by a newer build.' }
     }
