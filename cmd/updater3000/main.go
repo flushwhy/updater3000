@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	updater "github.com/flushwhy/updater3000"
 )
@@ -85,6 +86,9 @@ func installFromConfig(filename string) error {
 		return errors.New("config must contain exactly one JSON object")
 	}
 	if err := validateRequest(req); err != nil { return err }
+	if req.InstallAfterExit && runtime.GOOS != "windows" {
+		return errors.New("install_after_exit is only supported on Windows; close the application before updating")
+	}
 
 	base := filepath.Dir(configPath)
 	resolve := func(value string) string {
