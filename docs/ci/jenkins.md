@@ -8,11 +8,11 @@ Every pull request runs three parallel stages:
 
 | Stage | Jenkins node label | Responsibility |
 |---|---|---|
-| Analysis and security | `analysis` | Shell syntax, Gitleaks, Go formatting, module integrity, `go vet`, race-enabled tests, and Go vulnerability checks |
+| Analysis and security | `build` | Shell syntax, Gitleaks, Go formatting, module integrity, `go vet`, race-enabled tests, and Go vulnerability checks |
 | Linux build | `build` | Native Linux tests, Linux shared library, and C reference host |
 | macOS build | `mac-build` | Native macOS tests, macOS dynamic library, and C reference host |
 
-Both analysis and Linux build stages run on the Raspberry Pi agent; the macOS stage runs on the Mac agent. The two Pi stages can run concurrently on its two executors.
+Both the analysis and Linux build stages target `build`, so they can run on the same Linux worker pool. The macOS stage targets `mac-build`. Assign `build` and `lowpower` to the Raspberry Pi; its two executors allow the analysis and Linux build stages to run concurrently.
 
 During the transition from the original C/Lua prototype to the Go core, the analysis stage always runs shell syntax validation and Gitleaks. It skips only Go-specific checks when a checked-out ref has no `go.mod`. The Linux and macOS build scripts report a clear skip until the Go core and native reference host are present. Once the Go core is the project baseline, remove these compatibility skips so missing Go files or build targets fail CI.
 
@@ -24,7 +24,7 @@ Labels describe capabilities, not machine names. Assign multiple labels to a nod
 
 | Machine / future pool | Labels |
 |---|---|
-| Raspberry Pi (Linux ARM64) | `raspberry-pi` |
+| Raspberry Pi (Linux ARM64) | `build`, `lowpower` |
 | Mac | `mac-build` |
 | Future Linux x86-64 worker | `linux-x64-build analysis` |
 | Future Windows worker | `windows-build windows-x64-build` |
@@ -67,7 +67,7 @@ All build agents:
 - Go 1.25.x (matching the module's declared toolchain).
 - Git and a C compiler.
 - Network access to the Go module proxy and the vulnerability database.
-- Gitleaks installed and available on the analysis agent.
+- Gitleaks installed and available on the `build` agent.
 
 Linux ARM64:
 
