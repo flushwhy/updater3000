@@ -12,7 +12,7 @@ pipeline {
         stage('Pull request quality') {
             parallel {
                 stage('Analysis and security') {
-                    agent { label 'analysis' }
+                    agent { label 'build' }
                     steps {
                         checkout scm
                         sh 'bash ci/jenkins/analyze.sh'
