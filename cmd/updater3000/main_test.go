@@ -18,7 +18,7 @@ func TestValidateRequestRequiresExactlyOneTargetSelector(t *testing.T) {
 }
 
 func TestValidateRequestRequiresCompleteTargetQuery(t *testing.T) {
-	req := request{MetadataURL:"https://updates.example.com/metadata", TrustedRoot:"root.json", StateDir:"state", InstallRoot:"app", Destination:"app.exe", TargetQuery:&updater.TargetQuery{Product:"app"}}
+	req := request{MetadataURL: "https://updates.example.com/metadata", TrustedRoot: "root.json", StateDir: "state", InstallRoot: "app", Destination: "app.exe", TargetQuery:&updater.TargetQuery{Product: "app"}}
 	err := validateRequest(req)
 	if err == nil || !strings.Contains(err.Error(), "target_query requires") { t.Fatalf("unexpected validation error: %v", err) }
 }
