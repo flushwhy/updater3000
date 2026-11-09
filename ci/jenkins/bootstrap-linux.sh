@@ -8,8 +8,8 @@ for tool in curl tar xz sha256sum sed grep tr mktemp head; do
 done
 
 case "$(uname -m)" in
-    x86_64) go_arch=amd64; zig_arch=x86_64 ;;
-    aarch64|arm64) go_arch=arm64; zig_arch=aarch64 ;;
+    x86_64) go_arch=amd64; gitleaks_arch=x64; zig_arch=x86_64 ;;
+    aarch64|arm64) go_arch=arm64; gitleaks_arch=arm64; zig_arch=aarch64 ;;
     *) echo "Unsupported Linux architecture: $(uname -m)" >&2; exit 1 ;;
 esac
 
@@ -33,7 +33,7 @@ printf '%s  %s\n' "$go_sha" "$tools_dir/$go_archive" | sha256sum --check --statu
 tar -xzf "$tools_dir/$go_archive" -C "$tools_dir"
 
 echo "== Download and verify Gitleaks =="
-gitleaks_archive="gitleaks_${gitleaks_version}_linux_${go_arch}.tar.gz"
+gitleaks_archive="gitleaks_${gitleaks_version}_linux_${gitleaks_arch}.tar.gz"
 gitleaks_base="https://github.com/gitleaks/gitleaks/releases/download/v${gitleaks_version}"
 download "$gitleaks_base/$gitleaks_archive" "$tools_dir/$gitleaks_archive"
 download "$gitleaks_base/gitleaks_${gitleaks_version}_checksums.txt" "$tools_dir/gitleaks_checksums.txt"
