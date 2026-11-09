@@ -20,9 +20,10 @@ import (
 )
 
 type testRepository struct {
-	root       []byte
-	metadata   map[string][]byte
-	target     []byte
+	root         []byte
+	metadata     map[string][]byte
+	target       []byte
+	timestampKey ed25519.PrivateKey
 }
 
 func newTestRepository(t *testing.T, targetName string, target []byte, custom ...json.RawMessage) *testRepository {
@@ -105,8 +106,22 @@ func newTestRepositoryWithTimestampExpiry(t *testing.T, targetName string, targe
 			"targets.json":     targetsBytes,
 			"1.targets.json":   targetsBytes,
 		},
-		target: target,
+		target:       target,
+		timestampKey: timestampKey,
 	}
+}
+
+func (r *testRepository) setTimestampVersion(t *testing.T, version int64) {
+	t.Helper()
+	timestamp := metadata.Timestamp(time.Now().UTC().Add(24 * time.Hour))
+	timestamp.Signed.Version = version
+	timestamp.Signed.Meta["snapshot.json"] = metadataFile(1, r.metadata["snapshot.json"])
+	signMetadata(t, timestamp, r.timestampKey)
+	data, err := timestamp.ToBytes(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.metadata["timestamp.json"] = data
 }
 
 func newTestKey(t *testing.T) (ed25519.PrivateKey, *metadata.Key) {
@@ -205,6 +220,39 @@ func TestTUFRejectsExpiredTimestampBeforeReplacingLiveFile(t *testing.T) {
 	}
 	if string(got) != "previous version" {
 		t.Fatalf("live file changed after expired metadata: %q", got)
+	}
+}
+
+func TestTUFRejectsTimestampRollbackAcrossClients(t *testing.T) {
+	const targetName = "windows/x86_64/MyApp.exe"
+	repo := newTestRepository(t, targetName, []byte("trusted payload"))
+	repo.setTimestampVersion(t, 2)
+
+	server := httptest.NewTLSServer(repo)
+	defer server.Close()
+	stateDir := t.TempDir()
+	config := Config{
+		MetadataURL: server.URL + "/metadata",
+		TargetsURL:  server.URL + "/targets",
+		TrustedRoot: repo.root,
+		StateDir:    stateDir,
+	}
+
+	client, err := newClient(config, server.Client().Transport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.DownloadTarget(targetName); err != nil {
+		t.Fatalf("initial refresh failed: %v", err)
+	}
+
+	repo.setTimestampVersion(t, 1)
+	client, err = newClient(config, server.Client().Transport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.DownloadTarget(targetName); err == nil {
+		t.Fatal("expected older timestamp metadata to be rejected")
 	}
 }
 
