@@ -38,7 +38,7 @@ TUF separates trust into metadata roles:
 - **Snapshot** binds a consistent set of metadata versions together.
 - **Timestamp** provides freshness information and helps clients detect freeze attacks.
 
-The exact metadata format, supported algorithms, thresholds, and client behavior must follow the selected TUF implementation and specification version. updater3000 should expose a small C-compatible API around that implementation rather than expose TUF internals to every host application.
+The exact metadata format, supported algorithms, thresholds, and client behavior must follow the selected TUF implementation and specification version. updater3000 exposes a bounded JSON request interface through its standalone Go executable rather than exposing TUF internals to host applications.
 
 ### Root rotation
 
@@ -186,7 +186,7 @@ Before calling the update protocol production-ready, test at least:
 4. Decide whether applications share a trust root or each product has its own. Prefer product-specific roots unless there is a concrete operational reason to share authority.
 5. Define the separately provisioned recovery path for catastrophic root loss or compromise.
 6. Define supported installation strategies and helper-process behavior per OS.
-7. Specify the C ABI and transaction-state format without exposing cryptographic or filesystem bypasses.
+7. Specify the CLI request and transaction-state formats without exposing cryptographic or filesystem bypasses.
 
 ## Non-goals
 
