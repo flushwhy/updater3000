@@ -28,7 +28,7 @@ type request struct {
 	InstallRoot      string               `json:"install_root"`
 	Destination      string               `json:"destination"`
 	InstallAfterExit bool                 `json:"install_after_exit"`
-	WaitPID           int                  `json:"wait_pid"`
+	WaitPID          int                  `json:"wait_pid"`
 }
 
 func main() { os.Exit(run(os.Args[1:])) }
