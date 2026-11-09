@@ -17,8 +17,6 @@ The Raspberry Pi needs only a container runtime, Git, and the `build` / `lowpowe
 
 The macOS stage stays native because a Linux container cannot produce or test a native macOS dynamic library. It sets `GOTOOLCHAIN=go1.25.0`, allowing Go's toolchain selection to download and use the exact project version instead of relying on the host's default Go version. The Mac agent needs a Go bootstrap version new enough to support automatic toolchain selection (Go 1.21+), Git, and Xcode Command Line Tools / Apple Clang.
 
-During the transition from the original C/Lua prototype to the Go core, scripts skip Go-specific work when a checked-out ref has no `go.mod`. Once the Go core is the project baseline, remove these compatibility skips so missing Go files or build targets fail CI.
-
 The scripts can be run locally. On Linux, run `ci/jenkins/run-in-container.sh bash ci/jenkins/analyze.sh` or pass multiple commands through `bash -c`. On macOS, run `bash ci/jenkins/build-macos.sh`.
 
 ## Agent labels
