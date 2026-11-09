@@ -15,7 +15,7 @@ The active core is Go, using the maintained `github.com/theupdateframework/go-tu
 ```
 Host application
   ├── product identity, channel, UI, restart policy
-  └── updater3000 shared library
+  └── updater3000 executable + JSON request
         ├── TUF metadata refresh and root rotation
         ├── target selection and authenticated download
         ├── safe staging and file replacement
@@ -73,7 +73,7 @@ Installation modes are separate:
 - **Application-owned directory:** current initial target for safe single-file replacement.
 - **Portable archive or multi-file application:** archive extraction and transaction support are still required.
 - **Windows locked executable/DLL:** the Windows helper waits for the host process to exit, verifies the staged digest, and applies the journaled replacement. End-to-end tests against genuinely locked executables and loaded DLLs are still required.
-- **Linux/macOS executable or shared library:** single-file staged replacement is implemented, but crash recovery and filesystem-specific guarantees still need integration testing.
+- **Linux/macOS executable or shared library:** single-file staged replacement is implemented, but callers must close the application before replacing a running file.
 - **Package-manager-owned installation:** not implemented; updater3000 must delegate rather than overwrite manager-owned files.
 - **Installer-based deployments:** not implemented.
 
@@ -119,7 +119,7 @@ A beta should not be cut until all of the following are true:
 
 ## Relationship to Fe
 
-Fe is the first reference integration, not a special case inside the core. Fe supplies its product identity, channel, root, and installation context, then calls updater3000. The same library and C ABI must work for unrelated applications without a hosted updater service.
+Fe is the first reference integration, not a special case inside the core. Fe supplies its product identity, channel, root, and installation context, then calls updater3000. The same executable request format must work for unrelated applications without a hosted updater service.
 
 ## Non-goals
 
