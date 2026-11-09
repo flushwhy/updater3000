@@ -93,16 +93,16 @@ The Go package currently provides:
 - Recovery of interrupted single-file replacements on the next install.
 - A Windows helper executable for applying a verified staged target after the host process exits.
 - A C ABI for context creation, refresh, install, error retrieval, and destruction.
-- CI coverage for Go tests and shared-library builds on Windows, Linux, and macOS (the guarantees are limited to what those jobs actually exercise).
+- Jenkins currently runs Go analysis/tests and native shared-library/C-host builds on Linux and macOS. A native Windows Jenkins stage is not configured yet; Windows-specific helper tests exist in the source but still need execution on a Windows agent.
 
 Current limitations:
 
 - The target is buffered in memory and capped; large archive streaming is not implemented.
 - There is no multi-file transaction journal or rollback across a group of files. Single-file recovery is implemented; power-loss durability still depends on platform/filesystem semantics.
-- Windows helper behavior still needs an end-to-end test with a genuinely locked executable and loaded DLL.
+- The Windows helper test currently exercises a genuinely locked executable file; an end-to-end test with a loaded DLL is still needed before claiming full locked-file coverage.
 - No archive extraction, provider adapters, package-manager detection, or entitlement integration is implemented.
 - The C ABI is synchronous and does not yet expose progress callbacks or cancellation.
-- The integration fixture now covers root rotation, valid target installation, and tampered-target rejection. Expiry, rollback, delegated-role, threshold-failure, and recovery scenarios still need coverage.
+- The TUF integration fixture covers root rotation, valid target installation, and tampered-target rejection. Expiry, rollback/freeze, delegated-role, and threshold-failure scenarios still need coverage. Single-file recovery is covered separately by deterministic transaction tests.
 - The original C/Lua prototype is obsolete and should not be treated as a supported implementation.
 
 ## Beta exit criteria
