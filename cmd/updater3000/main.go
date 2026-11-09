@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	maxConfigSize = 1024 * 1024
+	maxConfigSize      = 1024 * 1024
 	maxTrustedRootSize = 512 * 1024
 )
 
