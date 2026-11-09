@@ -18,5 +18,7 @@ CGO_ENABLED=1 go build -buildmode=c-shared -o dist/libupdater3000.dylib ./cmd/up
 
 echo "== C reference host =="
 cc -std=c11 -Wall -Wextra -Werror -I include tools/reference_host.c -o dist/updater3000-reference-host
+cc -std=c11 -Wall -Wextra -Werror -I include tools/abi_smoke.c -o dist/updater3000-abi-smoke
+dist/updater3000-abi-smoke "$(pwd)/dist/libupdater3000.dylib"
 
 echo "macOS build passed."
