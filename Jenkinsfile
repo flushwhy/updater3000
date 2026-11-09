@@ -12,7 +12,7 @@ pipeline {
         stage('Pull request quality') {
             parallel {
                 stage('Linux quality and build') {
-                    agent { label 'build' }
+                    agent { label 'build && unix' }
                     steps {
                         checkout scm
                         sh 'ci/jenkins/run-in-container.sh bash -c "bash ci/jenkins/analyze.sh && bash ci/jenkins/build-linux.sh"'
@@ -25,7 +25,7 @@ pipeline {
                 }
 
                 stage('macOS build') {
-                    agent { label 'mac-build' }
+                    agent { label 'mac-build && unix' }
                     steps {
                         checkout scm
                         sh 'bash ci/jenkins/build-macos.sh'
