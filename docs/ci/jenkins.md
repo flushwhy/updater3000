@@ -8,8 +8,8 @@ Every pull request runs two parallel stages:
 
 | Stage | Jenkins node label | Responsibility |
 |---|---|---|
-| Linux quality and build | `build` | Pinned Go toolchain, Gitleaks, formatting, module integrity, `go vet`, race-enabled tests, vulnerability checks, Linux shared library, and C reference host |
-| macOS build | `mac-build` | Native macOS tests, macOS dynamic library, and C reference host |
+| Linux quality and build | `build && unix` | Pinned Go toolchain, Gitleaks, formatting, module integrity, `go vet`, race-enabled tests, vulnerability checks, Linux shared library, and C reference host |
+| macOS build | `mac-build && unix` | Native macOS tests, macOS dynamic library, and C reference host |
 
 The Linux stage builds and runs `ci/jenkins/Dockerfile` through `ci/jenkins/run-in-container.sh`. The image pins Go 1.25.0 and Gitleaks 8.24.3 and includes the C compiler and `govulncheck`. Podman is preferred; Docker is also supported. The image is cached by the local container runtime and rebuilt only when its Dockerfile or base image changes.
 
