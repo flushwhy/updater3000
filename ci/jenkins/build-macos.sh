@@ -6,7 +6,13 @@ if [[ ! -f go.mod ]]; then
     exit 0
 fi
 
+# Let Go select the repository's pinned toolchain instead of trusting the host version.
+export GOTOOLCHAIN=go1.25.0
+
 mkdir -p dist
+
+echo "== Go toolchain =="
+go version
 
 echo "== Native macOS tests =="
 go test ./...
