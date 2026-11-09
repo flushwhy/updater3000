@@ -93,7 +93,7 @@ The Go package currently provides:
 - Recovery of interrupted single-file replacements on the next install.
 - A Windows helper executable for applying a verified staged target after the host process exits.
 - A C ABI for context creation, refresh, install, error retrieval, and destruction.
-- Jenkins currently runs Go analysis/tests and native shared-library/C-host builds on Linux and macOS. A native Windows Jenkins stage is not configured yet; Windows-specific helper tests exist in the source but still need execution on a Windows agent.
+- Jenkins runs Linux analysis/tests and Linux shared-library/C-host builds, macOS tests and dynamic-library/C-host builds, and native Windows Go tests. The Windows stage does not yet build the DLL or C reference host.
 
 Current limitations:
 
@@ -102,7 +102,7 @@ Current limitations:
 - The Windows helper test currently exercises a genuinely locked executable file; an end-to-end test with a loaded DLL is still needed before claiming full locked-file coverage.
 - No archive extraction, provider adapters, package-manager detection, or entitlement integration is implemented.
 - The C ABI is synchronous and does not yet expose progress callbacks or cancellation.
-- The TUF integration fixture covers root rotation, valid target installation, and tampered-target rejection. Expiry, rollback/freeze, delegated-role, and threshold-failure scenarios still need coverage. Single-file recovery is covered separately by deterministic transaction tests.
+- TUF integration tests cover root rotation, valid installation, tampered-target rejection, expired timestamp rejection, malformed signed custom metadata, and mismatches for product, channel, version, platform, and architecture. Rollback/freeze, delegated-role, and insufficient-threshold scenarios still need coverage. Single-file recovery is covered separately by deterministic transaction tests.
 - The original C/Lua prototype is obsolete and should not be treated as a supported implementation.
 
 ## Beta exit criteria
@@ -115,7 +115,7 @@ A beta should not be cut until all of the following are true:
 4. **Cross-platform ABI:** Windows DLL, Linux SO, and macOS dylib builds are tested with a small C host that exercises create, refresh, install failure, error retrieval, and destroy.
 5. **Install-mode boundaries:** package-manager-owned files are detected or explicitly refused; app-owned paths remain confined to the declared root.
 6. **Release packaging:** reproducible artifacts, checksums, release notes, and ABI/version policy are in place.
-7. **Project license:** a license is selected and added before presenting the library as a reusable public dependency.
+7. **License and notices:** Apache-2.0 is in place; keep third-party notices accurate as dependencies and bundled code change.
 
 ## Relationship to Fe
 

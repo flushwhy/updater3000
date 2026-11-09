@@ -138,7 +138,7 @@ Calls on the same handle are serialized. `updater_install_target_after_exit` ret
 updater3000-reference-host <library> <metadata-url> <targets-url|-> <trusted-root> <state-dir> <product> <channel> <version> <platform> <architecture> <install-root> <destination> [helper-path]
 ```
 
-The host is built by CI for Windows, Linux, and macOS. Supply a real TUF repository and a trusted root provisioned by your application; the example does not create signing keys or weaken trust checks.
+The host is currently built by Jenkins on Linux and macOS. The Windows Jenkins stage runs the Go tests but does not yet build or exercise the Windows C ABI. Supply a real TUF repository and a trusted root provisioned by your application; the example does not create signing keys or weaken trust checks.
 
 ## Build and test
 
@@ -162,13 +162,13 @@ go build -buildmode=c-shared -o dist/libupdater3000.so ./cmd/updater3000
 go build -buildmode=c-shared -o dist/libupdater3000.dylib ./cmd/updater3000
 ```
 
-GitHub Actions tests the Go core on Windows, Linux, and macOS, builds the shared library on each platform, and builds the Windows restart helper.
+Jenkins is the CI system of record. Pull requests run Linux analysis and shared-library builds, macOS shared-library builds, and native Windows Go tests. The Windows DLL and C reference host are not yet built by Jenkins.
 
 ## Remaining beta scope
 
 1. End-to-end Windows tests with an executable and DLL genuinely locked by a running process.
 2. A small C reference host that exercises the ABI against a local TUF repository.
-3. Release packaging, API/ABI stability policy, licensing, and a tested platform/install-mode support matrix.
+3. Windows DLL/C-host validation, a C ABI smoke test on every platform, release packaging, API/ABI stability policy, and a tested platform/install-mode support matrix.
 
 Package-manager-owned installations will delegate to their package manager rather than overwrite managed files. GitHub Releases, Gumroad, and generic HTTPS are release sources; none of them replaces TUF's artifact trust checks.
 

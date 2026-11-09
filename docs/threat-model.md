@@ -64,16 +64,16 @@ The current Go core provides:
 - Recovery tests for interrupted single-file replacement states, including fail-closed handling of ambiguous or missing-file states.
 - Per-context install serialization.
 - A C ABI with opaque handles, error codes, and explicit error-string ownership.
-- Tests for root-key rotation, valid installation, tampered-target rejection, path safety, and cross-platform Go builds.
+- Tests for root-key rotation, valid installation, tampered-target rejection, expired timestamp metadata, malformed signed custom metadata, every product/channel/version/platform/architecture mismatch, path safety, and cross-platform Go builds.
 
 ## Remaining beta security work
 
-- Add tests for expired metadata, rollback/freeze attempts, delegated roles, insufficient signature thresholds, and wrong product/channel/platform metadata.
+- Add tests for rollback/freeze attempts, delegated roles, insufficient signature thresholds, and root metadata expiry.
 - Define and enforce the target custom-metadata schema for product, channel, version, OS, architecture, ABI, and install mode.
 - Add a native Windows integration test for a genuinely loaded DLL; the current helper test exercises replacement of a locked executable file.
 - Add safe archive extraction if archive-based releases are supported.
 - Add package-manager detection/delegation or explicitly reject those install modes.
-- Execute the C reference host against each produced DLL/SO/dylib; current scripts compile the host but do not run a cross-platform ABI smoke test.
+- Build and execute a C ABI smoke test against each produced DLL/SO/dylib; current Jenkins scripts only compile the reference host on Linux/macOS and do not run it.
 - Document Windows state-directory ACL assumptions; POSIX mode bits alone do not define Windows ACLs.
 
 ## Key custody and recovery
