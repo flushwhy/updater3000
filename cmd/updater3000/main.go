@@ -32,7 +32,9 @@ type request struct {
 	WaitPID          int                  `json:"wait_pid"`
 }
 
-func main() { os.Exit(run(os.Args[1:])) }
+func main() {
+	os.Exit(run(os.Args[1:]))
+}
 
 func run(args []string) int {
 	if len(args) > 0 && args[0] == "--apply" {
@@ -54,7 +56,9 @@ func run(args []string) int {
 		flags.Usage()
 		return 2
 	}
-	if err := flags.Parse(args[1:]); err != nil { return 2 }
+	if err := flags.Parse(args[1:]); err != nil {
+		return 2
+	}
 	if *configPath == "" || flags.NArg() != 0 {
 		flags.Usage()
 		return 2
@@ -68,58 +72,88 @@ func run(args []string) int {
 
 func installFromConfig(filename string) error {
 	configPath, err := filepath.Abs(filename)
-	if err != nil { return fmt.Errorf("resolve config path: %w", err) }
+	if err != nil {
+		return fmt.Errorf("resolve config path: %w", err)
+	}
 	file, err := os.Open(configPath)
-	if err != nil { return fmt.Errorf("open config: %w", err) }
+	if err != nil {
+		return fmt.Errorf("open config: %w", err)
+	}
 	defer file.Close()
 
 	data, err := io.ReadAll(io.LimitReader(file, maxConfigSize+1))
-	if err != nil { return fmt.Errorf("read config: %w", err) }
+	if err != nil {
+		return fmt.Errorf("read config: %w", err)
+	}
 	if len(data) == 0 || len(data) > maxConfigSize {
 		return fmt.Errorf("config must be between 1 byte and %d bytes", maxConfigSize)
 	}
+
 	var req request
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&req); err != nil { return fmt.Errorf("decode config: %w", err) }
+	if err := decoder.Decode(&req); err != nil {
+		return fmt.Errorf("decode config: %w", err)
+	}
 	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
 		return errors.New("config must contain exactly one JSON object")
 	}
-	if err := validateRequest(req); err != nil { return err }
+	if err := validateRequest(req); err != nil {
+		return err
+	}
 	if req.InstallAfterExit && runtime.GOOS != "windows" {
 		return errors.New("install_after_exit is only supported on Windows; close the application before updating")
 	}
 
 	base := filepath.Dir(configPath)
 	resolve := func(value string) string {
-		if filepath.IsAbs(value) { return value }
+		if filepath.IsAbs(value) {
+			return value
+		}
 		return filepath.Join(base, value)
 	}
+
 	rootFile, err := os.Open(resolve(req.TrustedRoot))
-	if err != nil { return fmt.Errorf("open trusted root: %w", err) }
+	if err != nil {
+		return fmt.Errorf("open trusted root: %w", err)
+	}
 	root, readErr := io.ReadAll(io.LimitReader(rootFile, maxTrustedRootSize+1))
 	closeErr := rootFile.Close()
-	if readErr != nil { return fmt.Errorf("read trusted root: %w", readErr) }
-	if closeErr != nil { return fmt.Errorf("close trusted root: %w", closeErr) }
+	if readErr != nil {
+		return fmt.Errorf("read trusted root: %w", readErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("close trusted root: %w", closeErr)
+	}
 	if len(root) == 0 || len(root) > maxTrustedRootSize {
 		return fmt.Errorf("trusted root must be between 1 byte and %d bytes", maxTrustedRootSize)
 	}
+
 	client, err := updater.New(updater.Config{
-		MetadataURL: req.MetadataURL, TargetsURL: req.TargetsURL,
-		TrustedRoot: root, StateDir: resolve(req.StateDir),
+		MetadataURL: req.MetadataURL,
+		TargetsURL:  req.TargetsURL,
+		TrustedRoot: root,
+		StateDir:    resolve(req.StateDir),
 	})
-	if err != nil { return fmt.Errorf("initialize updater: %w", err) }
+	if err != nil {
+		return fmt.Errorf("initialize updater: %w", err)
+	}
 
 	targetName := req.TargetName
 	if req.TargetQuery != nil {
 		target, err := client.FindTarget(*req.TargetQuery)
-		if err != nil { return fmt.Errorf("select update: %w", err) }
+		if err != nil {
+			return fmt.Errorf("select update: %w", err)
+		}
 		targetName = target.Name
 	}
+
 	installRoot := resolve(req.InstallRoot)
 	if req.InstallAfterExit {
 		executable, err := os.Executable()
-		if err != nil { return fmt.Errorf("resolve updater executable: %w", err) }
+		if err != nil {
+			return fmt.Errorf("resolve updater executable: %w", err)
+		}
 		if err := client.InstallTargetAfterProcessExit(targetName, installRoot, req.Destination, executable, req.WaitPID); err != nil {
 			return fmt.Errorf("schedule verified update: %w", err)
 		}
