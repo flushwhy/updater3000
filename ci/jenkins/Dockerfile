@@ -21,6 +21,6 @@ RUN set -eux; \
     tar -xzf "${asset}" -C /usr/local/bin gitleaks; \
     rm -f "${asset}" "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
 
-RUN go install golang.org/x/vuln/cmd/govulncheck@v1.2.0
+RUN GOFLAGS=-p=1 go install golang.org/x/vuln/cmd/govulncheck@v1.2.0
 
 WORKDIR /workspace
