@@ -142,6 +142,12 @@ func validateRequest(req request) error {
 	if !req.InstallAfterExit && req.WaitPID != 0 {
 		return errors.New("wait_pid is only valid when install_after_exit is true")
 	}
+	if req.InstallAfterExit && req.WaitPID <= 0 {
+		return errors.New("wait_pid must be a positive host process ID when install_after_exit is true")
+	}
+	if !req.InstallAfterExit && req.WaitPID != 0 {
+		return errors.New("wait_pid is only valid when install_after_exit is true")
+	}
 	if req.TargetQuery != nil {
 		q := req.TargetQuery
 		if q.Product == "" || q.Channel == "" || q.Version == "" || q.Platform == "" || q.Architecture == "" {
