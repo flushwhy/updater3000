@@ -54,6 +54,10 @@ int main(int argc, char **argv) {
     LOAD_FUNCTION(find_target, find_target_fn, library, "updater_find_target");
     LOAD_FUNCTION(install, install_fn, library, "updater_install_target");
     LOAD_FUNCTION(install_after_exit, install_after_exit_fn, library, "updater_install_target_after_exit");
+    (void)refresh;
+    (void)find_target;
+    (void)install;
+    (void)install_after_exit;
     LOAD_FUNCTION(last_error, last_error_fn, library, "updater_last_error");
     LOAD_FUNCTION(last_error_code, last_error_code_fn, library, "updater_last_error_code");
     LOAD_FUNCTION(free_string, free_string_fn, library, "updater_free_string");
