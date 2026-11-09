@@ -25,6 +25,7 @@ type request struct {
 	InstallRoot      string               `json:"install_root"`
 	Destination      string               `json:"destination"`
 	InstallAfterExit bool                 `json:"install_after_exit"`
+	WaitPID           int                  `json:"wait_pid"`
 }
 
 func main() { os.Exit(run(os.Args[1:])) }
@@ -105,7 +106,7 @@ func installFromConfig(filename string) error {
 	if req.InstallAfterExit {
 		executable, err := os.Executable()
 		if err != nil { return fmt.Errorf("resolve updater executable: %w", err) }
-		if err := client.InstallTargetAfterExit(targetName, installRoot, req.Destination, executable); err != nil {
+		if err := client.InstallTargetAfterProcessExit(targetName, installRoot, req.Destination, executable, req.WaitPID); err != nil {
 			return fmt.Errorf("schedule verified update: %w", err)
 		}
 		fmt.Printf("Update staged for %s; installation will finish after this process exits.\n", req.Destination)
