@@ -112,9 +112,9 @@ A beta should not be cut until all of the following are true:
 1. **Trust integration tests:** deterministic TUF repository fixtures cover valid updates, tampered targets, expired metadata, rollback attempts, root rotation, delegated signing, and insufficient signatures.
 2. **Installation recovery:** deterministic tests cover every journal transition; interrupted single-file installs recover to the old or new complete file, never a partial payload. Multi-file rollback remains out of beta scope.
 3. **Windows handoff:** integration tests hold an executable and a loaded DLL open, verify the direct update fails safely, then verify the helper replaces them after the host exits.
-4. **Cross-platform ABI:** Windows DLL, Linux SO, and macOS dylib builds are tested with a small C host that exercises create, refresh, install failure, error retrieval, and destroy.
+4. **Cross-platform executable:** Windows, Linux, and macOS binaries build with CGO disabled and pass native tests.
 5. **Install-mode boundaries:** package-manager-owned files are detected or explicitly refused; app-owned paths remain confined to the declared root.
-6. **Release packaging:** reproducible artifacts, checksums, release notes, and ABI/version policy are in place.
+6. **Release packaging:** reproducible artifacts, checksums, release notes, and CLI request/version compatibility policy are in place.
 7. **License and notices:** Apache-2.0 is in place; keep third-party notices accurate as dependencies and bundled code change.
 
 ## Relationship to Fe
