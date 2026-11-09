@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mkdir -p dist
+export PATH="$(go env GOPATH)/bin:$PATH"
+
 echo "== Shell syntax =="
-bash -n ci/jenkins/analyze.sh ci/jenkins/build-linux.sh ci/jenkins/bootstrap-linux.sh ci/jenkins/build-macos.sh
+bash -n ci/jenkins/analyze.sh ci/jenkins/build-linux.sh ci/jenkins/build-macos.sh
 echo "== Secret scanning =="
 gitleaks git . --redact --exit-code 1
 echo "== Go toolchain =="
