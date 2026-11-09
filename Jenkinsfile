@@ -31,14 +31,19 @@ pipeline {
                     }
                     post { always { archiveArtifacts artifacts: 'dist/**', allowEmptyArchive: true, fingerprint: true } }
                 }
-                stage('Windows tests') {
+                stage('Windows DLL and ABI') {
                     agent { label 'windows' }
                     tools { go 'Go 1.25.0' }
-                    environment { GOTOOLCHAIN = 'local' }
+                    environment {
+                        GOTOOLCHAIN = 'local'
+                        CGO_ENABLED = '1'
+                    }
                     steps {
                         checkout scm
                         bat 'go test ./...'
+                        bat 'call ci\\jenkins\\build-windows.bat'
                     }
+                    post { always { archiveArtifacts artifacts: 'dist/**', allowEmptyArchive: true, fingerprint: true } }
                 }
             }
         }
