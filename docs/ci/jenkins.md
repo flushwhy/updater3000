@@ -8,7 +8,7 @@ Every pull request runs two parallel stages:
 
 | Stage | Jenkins node label | Responsibility |
 |---|---|---|
-| Linux quality and build | `build && unix` | Temporary Go 1.25.0, Gitleaks 8.24.3, Zig C toolchain, `govulncheck`, formatting, module integrity, `go vet`, race-enabled tests, Linux shared library, and C reference host |
+| Linux quality and build | `build && linux` | Temporary Go 1.25.0, Gitleaks 8.24.3, Zig C toolchain, `govulncheck`, formatting, module integrity, `go vet`, race-enabled tests, Linux shared library, and C reference host |
 | macOS build | `mac-build && unix` | Native macOS tests, macOS dynamic library, and C reference host |
 
 The Linux stage runs `ci/jenkins/bootstrap-linux.sh`. It downloads pinned Go, Gitleaks, and Zig releases, verifies their published SHA-256 checksums, installs pinned `govulncheck` into the same temporary tool directory, and runs all checks with temporary Go caches. The directory is removed when the stage exits. No container runtime, host Go installation, host C compiler, or system-wide package installation is required.
