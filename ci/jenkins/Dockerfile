@@ -4,7 +4,7 @@ FROM golang:${GO_VERSION}-bookworm
 ARG GITLEAKS_VERSION=8.24.3
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl gcc git tar \
+    && apt-get install -y --no-install-recommends build-essential ca-certificates curl git tar \
     && rm -rf /var/lib/apt/lists/*
 
 RUN set -eux; \
