@@ -31,6 +31,15 @@ pipeline {
                     }
                     post { always { archiveArtifacts artifacts: 'dist/**', allowEmptyArchive: true, fingerprint: true } }
                 }
+                stage('Windows tests') {
+                    agent { label 'windows' }
+                    tools { go 'Go 1.25.0' }
+                    environment { GOTOOLCHAIN = 'local' }
+                    steps {
+                        checkout scm
+                        bat 'go test ./...'
+                    }
+                }
             }
         }
     }

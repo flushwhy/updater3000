@@ -49,6 +49,7 @@ func scheduleInstallAfterExit(installRoot, destination, helperPath string, data 
 		_ = root.Remove(stage)
 		return fmt.Errorf("start Windows restart helper: %w", err)
 	}
+	_ = command.Process.Release()
 	return nil
 }
 
