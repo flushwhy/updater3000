@@ -44,7 +44,7 @@ func scheduleInstallAfterExit(installRoot, destination, helperPath string, data 
 
 	digest := sha256.Sum256(data)
 	command := exec.Command(helper, "--apply", strconv.Itoa(parentPID), rootPath, destination, stage, hex.EncodeToString(digest[:]))
-	command.SysProcAttr = &syscall.SysProcAttr{HideWindow:true, CreationFlags:0x08000000}
+	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	if err := command.Start(); err != nil {
 		_ = root.Remove(stage)
 		return fmt.Errorf("start updater helper: %w", err)
