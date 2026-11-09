@@ -74,26 +74,37 @@ On Linux and macOS, close the application before asking updater3000 to replace i
 The Go package remains available to Go applications:
 
 ```go
-root, err := os.ReadFile("trusted-root.json")
-if err != nil {
-    log.Fatal(err)
-}
+package main
 
-client, err := updater.New(updater.Config{
-    MetadataURL: "https://updates.example.com/metadata",
-    TrustedRoot: root,
-    StateDir:    "./update-state",
-})
-if err != nil {
-    log.Fatal(err)
-}
+import (
+    "log"
+    "os"
 
-if err := client.InstallTarget(
-    "windows/amd64/MyApp.exe",
-    "./my-app",
-    "MyApp.exe",
-); err != nil {
-    log.Fatal(err)
+    updater "github.com/flushwhy/updater3000"
+)
+
+func main() {
+    root, err := os.ReadFile("trusted-root.json")
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    client, err := updater.New(updater.Config{
+        MetadataURL: "https://updates.example.com/metadata",
+        TrustedRoot: root,
+        StateDir:    "./update-state",
+    })
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    if err := client.InstallTarget(
+        "windows/amd64/MyApp.exe",
+        "./my-app",
+        "MyApp.exe",
+    ); err != nil {
+        log.Fatal(err)
+    }
 }
 ```
 
