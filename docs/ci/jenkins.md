@@ -4,12 +4,13 @@ Jenkins is the CI system of record for updater3000. Platform agents act as reusa
 
 ## Current PR pipeline
 
-Every pull request runs two parallel stages:
+Every pull request runs three parallel stages:
 
 | Stage | Jenkins node label | Responsibility |
 |---|---|---|
 | Linux quality and build | `build && linux` | Go 1.25.0, Gitleaks 8.24.3, `govulncheck` 1.2.0, formatting, module integrity, `go vet`, race-enabled tests, Linux shared library, and C reference host |
 | macOS build | `mac-build && unix` | Go 1.25.0, native macOS tests, macOS dynamic library, and C reference host |
+| Windows tests | `windows` | Go 1.25.0 and native `go test ./...`, including Windows helper tests; DLL/C-host build is not yet included |
 
 The Jenkinsfile uses the Jenkins Go tool installation named `Go 1.25.0`. Configure it once under **Manage Jenkins → Tools → Go installations**:
 - Name: `Go 1.25.0`
@@ -18,7 +19,7 @@ The Jenkinsfile uses the Jenkins Go tool installation named `Go 1.25.0`. Configu
 
 The Go tool plugin installs the pinned toolchain on each agent and reuses that installation for later builds. Go's module and build caches remain in the agent's normal Go cache directories. Gitleaks and govulncheck are installed at pinned versions with `go install`; their binaries and Go's build cache are reused from the agent home directory. No per-build toolchain bootstrap, temporary tool directory, container runtime, Zig download, or system-wide Go installation is used.
 
-Linux agents need Bash, Git, a native C compiler available as `cc`, and the standard Go toolchain prerequisites. macOS agents need Xcode Command Line Tools / Apple Clang. Keep agent homes and Go caches persistent between jobs; clean the workspace, not the tool cache.
+Linux agents need Bash, Git, a native C compiler available as `cc`, and the standard Go toolchain prerequisites. macOS agents need Xcode Command Line Tools / Apple Clang. The Windows agent needs the Jenkins Go tool installation and native Windows Go test prerequisites; a C compiler is not currently used by its stage. Keep agent homes and Go caches persistent between jobs; clean the workspace, not the tool cache.
 
 Run locally after installing Go 1.25.0, Gitleaks 8.24.3, and govulncheck 1.2.0 with `go install`:
 ```sh
@@ -37,7 +38,7 @@ Labels describe capabilities, not machine names.
 | Raspberry Pi (Linux ARM64) | `build`, `linux`, `lowpower` |
 | Mac | `mac-build`, `unix` |
 | Future Linux x86-64 worker | `build`, `linux` |
-| Future Windows worker | `windows-build`, `windows-x64-build` |
+| Windows agent | `windows` |
 | Future isolated release worker | `release` |
 
 Keep executors modest on small machines. Jenkins queues work when no matching executor is idle. Add a dedicated stage and native script for each new platform; do not call cross-compilation a native test.
@@ -79,6 +80,7 @@ Use pull requests for all changes to the protected default branch. Keep changes 
 - `govulncheck` checks reachable Go vulnerabilities.
 - `go vet` and race-enabled tests run on Linux.
 - Native Linux and macOS tests/builds run independently.
+- Native Windows Go tests exercise Windows-only helper code. Windows shared-library and C ABI validation remain outstanding.
 - Tests use deterministic local fixtures, not a public update server or live signing service.
 - A failing or unavailable required agent is not a passing result.
 

@@ -33,7 +33,7 @@ The Go core currently:
 - Stages verified targets and replaces one file inside an application-owned root.
 - Exposes the functionality through a small C ABI.
 
-Deterministic integration tests now exercise a two-root rotation, successful target installation, and rejection of a tampered target without changing the live file.
+Deterministic integration tests exercise two-root rotation, successful target installation, rejection of a tampered target without changing the live file, expired timestamp rejection, malformed signed custom metadata, and mismatches for all five target-selection fields.
 
 ## What TUF does not provide
 
@@ -52,11 +52,11 @@ Those remain updater3000 responsibilities or host responsibilities as defined in
 
 Before beta, add deterministic tests for:
 
-- Expired timestamp and root metadata.
+- Root metadata expiry.
 - Rollback and freeze attempts.
 - Invalid and insufficient-threshold signatures.
 - Delegated target roles.
-- Wrong product, channel, version, OS, architecture, ABI, and install mode.
+- ABI and install-mode compatibility policy (product, channel, version, platform, and architecture mismatch cases are already covered).
 - Interrupted metadata/target downloads and corrupted local metadata state.
 
 The client must continue to fail closed. A host may let an already-installed application continue running when the repository is unavailable, but it must not install unverified bytes.
