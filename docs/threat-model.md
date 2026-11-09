@@ -4,7 +4,7 @@
 
 ## Scope
 
-updater3000 is an embedded client-side updater. The host provides product identity, a trusted initial TUF root, and an application-owned installation root. The core refreshes metadata, authenticates targets, stages a file, and replaces its destination.
+updater3000 is an embedded client-side updater. The host launches the updater executable with product identity, a trusted initial TUF root, and an application-owned installation root. The executable refreshes metadata, authenticates targets, stages a file, and replaces its destination.
 
 This model covers repository metadata and artifacts through installation. It does not cover the host application's ordinary runtime or a fully compromised OS/kernel/administrator account.
 
@@ -19,7 +19,7 @@ This model covers repository metadata and artifacts through installation. It doe
 
 ## Trust boundaries
 
-1. **Host → core:** configuration and paths are validated. The host chooses product policy but cannot disable TUF verification.
+1. **Host → executable:** the bounded JSON request and paths are validated. The host chooses product policy but cannot disable TUF verification.
 2. **Network/provider → core:** all responses are untrusted until TUF validates metadata and target bytes. HTTPS protects transport, not release authenticity.
 3. **TUF metadata → artifact:** authenticated target metadata binds the target name, length, and hashes to the bytes downloaded.
 4. **Staging → installation:** the verified payload is written to a temporary file under the declared installation root before the destination is replaced.
@@ -63,7 +63,7 @@ The current Go core provides:
 - A staged, journaled single-file replacement using `os.Root`, with path traversal and symlink-escape protection.
 - Recovery tests for interrupted single-file replacement states, including fail-closed handling of ambiguous or missing-file states.
 - Per-context install serialization.
-- A C ABI with opaque handles, error codes, and explicit error-string ownership.
+- A bounded JSON CLI request with strict field validation and process exit status.
 - Tests for root-key rotation, valid installation, tampered-target rejection, expired timestamp metadata, malformed signed custom metadata, every product/channel/version/platform/architecture mismatch, path safety, and cross-platform Go builds.
 
 ## Remaining beta security work
