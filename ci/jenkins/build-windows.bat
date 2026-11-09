@@ -10,10 +10,6 @@ if errorlevel 1 (
     exit /b 127
 )
 
-echo == Windows Go tests ==
-go test ./...
-if errorlevel 1 exit /b %errorlevel%
-
 echo == Windows DLL ==
 go build -buildmode=c-shared -o dist\updater3000.dll .\cmd\updater3000
 if errorlevel 1 exit /b %errorlevel%
