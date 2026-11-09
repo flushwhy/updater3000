@@ -138,3 +138,50 @@ func TestApplyStagedTargetRejectsChangedPayload(t *testing.T) {
 	got, err := os.ReadFile(filepath.Join(dir, "app.exe")); if err != nil { t.Fatal(err) }
 	if string(got) != "old" { t.Fatalf("live file changed after digest failure: %q", got) }
 }
+
+func TestRecoverCommittedFirstInstallKeepsNewFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "new.exe"), []byte("installed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+
+	stage := ".new.exe.updater-0123456789abcdef01234567.tmp"
+	backup := ".new.exe.updater-0123456789abcdef01234567.bak"
+	journal := ".new.exe.updater-0123456789abcdef01234567.txn"
+	tx := fileTransaction{destination: "new.exe", staged: stage, backup: backup, hadOld: false}
+	if err := writeTransactionJournal(root, ".", journal, tx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := recoverTransactions(root, ".", "new.exe"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "new.exe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "installed" {
+		t.Fatalf("recovered file = %q, want installed payload", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, journal)); !os.IsNotExist(err) {
+		t.Fatalf("journal remains: %v", err)
+	}
+}
+
+func TestRecoverMissingPreviousFileFailsClosed(t *testing.T) {
+	dir := t.TempDir()
+	root, _, _, journal := writeTestTransaction(t, dir)
+	defer root.Close()
+
+	if err := recoverTransactions(root, ".", "app.exe"); err == nil {
+		t.Fatal("expected recovery to fail when the previous file and backup are both missing")
+	}
+	if _, err := os.Stat(filepath.Join(dir, journal)); err != nil {
+		t.Fatalf("journal should remain for manual recovery: %v", err)
+	}
+}
