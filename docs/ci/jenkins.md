@@ -10,7 +10,7 @@ Every pull request runs three parallel stages:
 |---|---|---|
 | Linux quality and build | `build && linux` | Go 1.25.0, Gitleaks 8.24.3, `govulncheck` 1.2.0, formatting, module integrity, `go vet`, race-enabled tests, and a CGO-free Linux executable |
 | macOS build | `mac-build && unix` | Go 1.25.0, native macOS tests, and a CGO-free macOS executable |
-| Windows tests | `windows` | Go 1.25.0 and native `go test ./...`, including Windows helper tests; DLL/C-host build is not yet included |
+| Windows build | `windows` | Go 1.25.0, native tests including process-handoff tests, and a CGO-free Windows executable |
 
 The Jenkinsfile uses the Jenkins Go tool installation named `Go 1.25.0`. Configure it once under **Manage Jenkins → Tools → Go installations**:
 - Name: `Go 1.25.0`
@@ -26,7 +26,7 @@ Run locally after installing Go 1.25.0, Gitleaks 8.24.3, and govulncheck 1.2.0 w
 export PATH="$(go env GOPATH)/bin:$PATH"
 bash ci/jenkins/analyze.sh
 bash ci/jenkins/build-linux.sh
-``
+```
 On macOS, run `bash ci/jenkins/build-macos.sh`.
 
 ## Agent labels
