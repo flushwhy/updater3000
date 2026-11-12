@@ -14,6 +14,8 @@ go build -trimpath -ldflags="-s -w" -o dist\updater3000.exe .\cmd\updater3000
 if errorlevel 1 exit /b %errorlevel%
 
 dist\updater3000.exe --help >nul 2>&1
-if not errorlevel 1 exit /b 1
+if errorlevel 3 exit /b 1
+if not errorlevel 2 exit /b 1
 
 echo Windows executable build passed.
+exit /b 0
