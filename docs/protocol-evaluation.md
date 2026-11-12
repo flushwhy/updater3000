@@ -6,7 +6,7 @@
 
 Use [The Update Framework (TUF)](https://theupdateframework.io/) through the maintained Go implementation, `github.com/theupdateframework/go-tuf/v2`. Do not build a project-specific signing envelope or reimplement TUF's metadata state machine.
 
-The current core is Go. A C-compatible ABI exposes the core to C, C++, Odin, and other FFI-capable host applications.
+The current implementation is pure Go. A standalone executable with a bounded JSON request file is the integration boundary for all host languages; Go applications may also import the Go package.
 
 ## Why TUF
 
@@ -31,7 +31,7 @@ The Go core currently:
 - Requires HTTPS repository URLs and HTTPS redirects.
 - Enforces a maximum target size before downloading.
 - Stages verified targets and replaces one file inside an application-owned root.
-- Exposes the functionality through a small C ABI.
+- Exposes the functionality through a small standalone CLI.
 
 Deterministic integration tests exercise two-root rotation, successful target installation, rejection of a tampered target without changing the live file, expired timestamp rejection, malformed signed custom metadata, and mismatches for all five target-selection fields.
 
@@ -56,7 +56,7 @@ Before beta, add deterministic tests for:
 - Rollback and freeze attempts.
 - Invalid and insufficient-threshold signatures.
 - Delegated target roles.
-- ABI and install-mode compatibility policy (product, channel, version, platform, and architecture mismatch cases are already covered).
+- CLI request and install-mode compatibility policy (product, channel, version, platform, and architecture mismatch cases are already covered).
 - Interrupted metadata/target downloads and corrupted local metadata state.
 
 The client must continue to fail closed. A host may let an already-installed application continue running when the repository is unavailable, but it must not install unverified bytes.

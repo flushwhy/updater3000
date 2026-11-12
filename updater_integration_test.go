@@ -99,12 +99,12 @@ func newTestRepositoryWithTimestampExpiry(t *testing.T, targetName string, targe
 	return &testRepository{
 		root: rootBytes,
 		metadata: map[string][]byte{
-			"2.root.json":      root2Bytes,
-			"timestamp.json":   timestampBytes,
-			"snapshot.json":    snapshotBytes,
-			"1.snapshot.json":  snapshotBytes,
-			"targets.json":     targetsBytes,
-			"1.targets.json":   targetsBytes,
+			"2.root.json":     root2Bytes,
+			"timestamp.json":  timestampBytes,
+			"snapshot.json":   snapshotBytes,
+			"1.snapshot.json": snapshotBytes,
+			"targets.json":    targetsBytes,
+			"1.targets.json":  targetsBytes,
 		},
 		target:       target,
 		timestampKey: timestampKey,
@@ -322,8 +322,11 @@ func TestFindTargetRejectsMalformedSignedCustomMetadata(t *testing.T) {
 	defer closeServer()
 
 	_, err := client.FindTarget(TargetQuery{
-		Product: "my-app", Channel: "stable", Version: "1.2.3",
-		Platform: "windows", Architecture: "amd64",
+		Product:      "my-app",
+		Channel:      "stable",
+		Version:      "1.2.3",
+		Platform:     "windows",
+		Architecture: "amd64",
 	})
 	if err == nil {
 		t.Fatal("expected malformed signed custom metadata to be rejected")
@@ -339,11 +342,56 @@ func TestFindTargetRejectsEveryMetadataFieldMismatch(t *testing.T) {
 		name  string
 		query TargetQuery
 	}{
-		{"product", TargetQuery{Product: "other-app", Channel: "stable", Version: "1.2.3", Platform: "windows", Architecture: "amd64"}},
-		{"channel", TargetQuery{Product: "my-app", Channel: "beta", Version: "1.2.3", Platform: "windows", Architecture: "amd64"}},
-		{"version", TargetQuery{Product: "my-app", Channel: "stable", Version: "1.2.4", Platform: "windows", Architecture: "amd64"}},
-		{"platform", TargetQuery{Product: "my-app", Channel: "stable", Version: "1.2.3", Platform: "linux", Architecture: "amd64"}},
-		{"architecture", TargetQuery{Product: "my-app", Channel: "stable", Version: "1.2.3", Platform: "windows", Architecture: "arm64"}},
+		{
+			name: "product",
+			query: TargetQuery{
+				Product:      "other-app",
+				Channel:      "stable",
+				Version:      "1.2.3",
+				Platform:     "windows",
+				Architecture: "amd64",
+			},
+		},
+		{
+			name: "channel",
+			query: TargetQuery{
+				Product:      "my-app",
+				Channel:      "beta",
+				Version:      "1.2.3",
+				Platform:     "windows",
+				Architecture: "amd64",
+			},
+		},
+		{
+			name: "version",
+			query: TargetQuery{
+				Product:      "my-app",
+				Channel:      "stable",
+				Version:      "1.2.4",
+				Platform:     "windows",
+				Architecture: "amd64",
+			},
+		},
+		{
+			name: "platform",
+			query: TargetQuery{
+				Product:      "my-app",
+				Channel:      "stable",
+				Version:      "1.2.3",
+				Platform:     "linux",
+				Architecture: "amd64",
+			},
+		},
+		{
+			name: "architecture",
+			query: TargetQuery{
+				Product:      "my-app",
+				Channel:      "stable",
+				Version:      "1.2.3",
+				Platform:     "windows",
+				Architecture: "arm64",
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -364,8 +412,11 @@ func TestFindTargetUsesSignedTUFCustomMetadata(t *testing.T) {
 	defer closeServer()
 
 	got, err := client.FindTarget(TargetQuery{
-		Product: "my-app", Channel: "stable", Version: "1.2.3",
-		Platform: "windows", Architecture: "amd64",
+		Product:      "my-app",
+		Channel:      "stable",
+		Version:      "1.2.3",
+		Platform:     "windows",
+		Architecture: "amd64",
 	})
 	if err != nil {
 		t.Fatal(err)

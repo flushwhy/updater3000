@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	maxTrustedRootSize = 512 * 1024
-	defaultHTTPTimeout = 30 * time.Second
+	maxTrustedRootSize   = 512 * 1024
+	defaultHTTPTimeout  = 30 * time.Second
 	defaultMaxTargetSize = 512 * 1024 * 1024
 )
 
@@ -26,10 +26,10 @@ const (
 // TrustedRoot must be provisioned by the host application through a trusted
 // installation channel. Do not fetch it from MetadataURL on first use.
 type Config struct {
-	MetadataURL string
-	TargetsURL  string
-	TrustedRoot []byte
-	StateDir    string
+	MetadataURL   string
+	TargetsURL    string
+	TrustedRoot   []byte
+	StateDir      string
 	HTTPTimeout   time.Duration
 	MaxTargetSize int64
 }

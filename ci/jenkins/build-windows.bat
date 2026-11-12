@@ -1,24 +1,21 @@
 @echo off
 setlocal
-set CGO_ENABLED=1
-
+set CGO_ENABLED=0
 if not exist dist mkdir dist
 
-where gcc >nul 2>nul
-if errorlevel 1 (
-    echo MinGW-w64 gcc is required on the Windows Jenkins agent.
-    exit /b 127
-)
-
-echo == Windows DLL ==
-go build -buildmode=c-shared -o dist\updater3000.dll .\cmd\updater3000
+echo == Windows tests ==
+go test ./...
+if errorlevel 1 exit /b %errorlevel%
+go vet ./...
 if errorlevel 1 exit /b %errorlevel%
 
-echo == Windows C ABI smoke host ==
-gcc -std=c11 -Wall -Wextra -Werror -I include tools\abi_smoke.c -o dist\updater3000-abi-smoke.exe
+echo == Windows executable ==
+go build -trimpath -ldflags="-s -w" -o dist\updater3000.exe .\cmd\updater3000
 if errorlevel 1 exit /b %errorlevel%
 
-dist\updater3000-abi-smoke.exe "%CD%\dist\updater3000.dll"
-if errorlevel 1 exit /b %errorlevel%
+dist\updater3000.exe --help >nul 2>&1
+if errorlevel 3 exit /b 1
+if not errorlevel 2 exit /b 1
 
-echo Windows DLL and C ABI smoke test passed.
+echo Windows executable build passed.
+exit /b 0
