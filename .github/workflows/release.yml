@@ -1,0 +1,182 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate release tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Validate tag
+        id: version
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable semantic version tag (v1.2.3); got $RELEASE_TAG" >&2
+            exit 1
+          fi
+          echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
+
+  binaries:
+    name: Build ${{ matrix.goos }} / ${{ matrix.goarch }}
+    needs: validate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64, asset: linux-amd64 }
+          - { goos: linux, goarch: arm64, asset: linux-arm64 }
+          - { goos: linux, goarch: arm, goarm: "7", asset: linux-armv7 }
+          - { goos: linux, goarch: riscv64, asset: linux-riscv64 }
+          - { goos: linux, goarch: ppc64le, asset: linux-ppc64le }
+          - { goos: linux, goarch: s390x, asset: linux-s390x }
+          - { goos: linux, goarch: loong64, asset: linux-loong64 }
+          - { goos: darwin, goarch: amd64, asset: macos-amd64 }
+          - { goos: darwin, goarch: arm64, asset: macos-arm64 }
+          - { goos: windows, goarch: amd64, asset: windows-amd64 }
+          - { goos: windows, goarch: arm64, asset: windows-arm64 }
+          - { goos: windows, goarch: "386", asset: windows-386 }
+          - { goos: freebsd, goarch: amd64, asset: freebsd-amd64 }
+          - { goos: freebsd, goarch: arm64, asset: freebsd-arm64 }
+          - { goos: freebsd, goarch: arm, goarm: "7", asset: freebsd-armv7 }
+          - { goos: openbsd, goarch: amd64, asset: openbsd-amd64 }
+          - { goos: openbsd, goarch: arm64, asset: openbsd-arm64 }
+          - { goos: netbsd, goarch: amd64, asset: netbsd-amd64 }
+          - { goos: netbsd, goarch: arm64, asset: netbsd-arm64 }
+          - { goos: dragonfly, goarch: amd64, asset: dragonfly-amd64 }
+          - { goos: illumos, goarch: amd64, asset: illumos-amd64 }
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: "1.26.12"
+          cache: true
+
+      - name: Test source on Linux
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        run: go test ./...
+
+      - name: Build release executable
+        shell: bash
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm || '' }}
+          ASSET: ${{ matrix.asset }}
+        run: bash scripts/build-release.sh
+
+      - name: Upload release executable
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: updater3000-${{ matrix.asset }}
+          path: dist/updater3000-${{ matrix.asset }}*
+          if-no-files-found: error
+          retention-days: 1
+
+  linux-packages:
+    name: Linux packages / ${{ matrix.arch }}
+    needs: [validate, binaries]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: "1.26.12"
+          cache: true
+
+      - name: Download Linux executable
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: updater3000-linux-${{ matrix.arch }}
+          path: dist
+
+      - name: Install pinned nFPM
+        run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+
+      - name: Build DEB, RPM, APK, and Arch packages
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          PACKAGE_ARCH: ${{ matrix.arch }}
+        run: bash scripts/package-linux.sh
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: updater3000-linux-packages-${{ matrix.arch }}
+          path: dist/packages/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish GitHub release
+    needs: [validate, binaries, linux-packages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Verify assets and generate checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$(find dist -maxdepth 1 -type f -print -quit)"
+          find dist -maxdepth 1 -type f -print | sort
+          find dist -maxdepth 1 -type f ! -name SHA256SUMS ! -name manifest.json -print0 \
+            | sort -z | xargs -0 sha256sum > dist/SHA256SUMS
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          root = Path("dist")
+          assets = []
+          for path in sorted(root.iterdir()):
+              if path.is_file() and path.name not in {"SHA256SUMS", "manifest.json"}:
+                  digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                  assets.append({"name": path.name, "sha256": digest, "size": path.stat().st_size})
+          (root / "manifest.json").write_text(
+              json.dumps({"schema": 1, "assets": assets}, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          test -s dist/SHA256SUMS
+          test -s dist/manifest.json
+
+      - name: Publish release assets
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: updater3000 ${{ github.ref_name }}
+          generate_release_notes: true
+          files: dist/*
