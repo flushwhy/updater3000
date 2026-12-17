@@ -42,10 +42,10 @@ sudo apt install ./updater3000_1.0.0_amd64.deb
 sudo dnf install ./updater3000-1.0.0-1.x86_64.rpm
 
 # Alpine
-sudo apk add --allow-untrusted ./updater3000-1.0.0-r0.apk
+sudo apk add --allow-untrusted ./updater3000*.apk
 
 # Arch Linux
-sudo pacman -U ./updater3000-1.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./updater3000*.pkg.tar.zst
 ```
 
 Package managers own package-installed files. Do not use updater3000's single-file installer to replace its own package-managed executable; update it through the system package manager.
