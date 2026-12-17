@@ -125,6 +125,17 @@ jobs:
           PACKAGE_ARCH: ${{ matrix.arch }}
         run: bash scripts/package-linux.sh
 
+      - name: Inspect generated package formats
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y rpm libarchive-tools
+          dpkg-deb --info dist/packages/*.deb >/dev/null
+          rpm -qip dist/packages/*.rpm >/dev/null
+          tar -tzf dist/packages/*.apk >/dev/null
+          bsdtar -tf dist/packages/*.pkg.tar.zst >/dev/null
+
       - name: Upload Linux packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
