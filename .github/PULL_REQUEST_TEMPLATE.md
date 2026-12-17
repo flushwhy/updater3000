@@ -19,7 +19,7 @@
 
 - [ ] Deterministic tests added or updated.
 - [ ] No live update server or production signing key is required by tests.
-- [ ] Jenkins analysis/security stages pass.
+- [ ] GitHub Actions CI and Security checks pass.
 - [ ] Native platform build stages pass.
 - [ ] Documentation updated.
 

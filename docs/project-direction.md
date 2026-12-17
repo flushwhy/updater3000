@@ -93,7 +93,7 @@ The Go package currently provides:
 - Recovery of interrupted single-file replacements on the next install.
 - A Windows self-helper mode in the same updater executable for applying a verified staged target after the host process exits.
 - A standalone CLI for target selection and verified installation, plus the Go API.
-- Jenkins runs Linux analysis/tests and CGO-free executable builds, native macOS tests and executable builds, and native Windows tests and executable builds.
+- GitHub Actions runs Linux quality analysis and race-enabled tests, native tests and CGO-free executable builds on Linux, macOS, and Windows, and scheduled govulncheck, gitleaks, and CodeQL scans.
 
 Current limitations:
 
