@@ -122,6 +122,12 @@ go build -trimpath -o dist/updater3000 ./cmd/updater3000
 
 GitHub Actions is the CI system of record. Pull requests run Linux quality analysis and race-enabled tests, plus native tests and executable builds on Windows, Linux, and macOS with `CGO_ENABLED=0`. Scheduled security workflows run govulncheck, gitleaks, and CodeQL. See [docs/ci/github-actions.md](docs/ci/github-actions.md).
 
+## Release downloads
+
+Stable releases publish standalone executables for Linux, macOS, Windows, FreeBSD, OpenBSD, NetBSD, DragonFly BSD, and illumos. Linux amd64 and arm64 releases also include native `.deb`, `.rpm`, `.apk`, and Arch Linux `.pkg.tar.zst` packages.
+
+Every release includes `SHA256SUMS` and a machine-readable `manifest.json`. See [docs/releases.md](docs/releases.md) for the full platform matrix, package installation examples, and support/testing notes.
+
 ## Current boundaries
 
 - Installation replaces one file at a time. Archive extraction and multi-file transactions are not implemented.
