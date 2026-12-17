@@ -200,7 +200,7 @@ func TestRecoverRejectsJournalWithEscapingPaths(t *testing.T) {
 func TestRecoverRejectsAmbiguousTransaction(t *testing.T) {
 	dir := t.TempDir()
 	for name, data := range map[string]string{
-		"app.exe":                                      "unexpected",
+		"app.exe": "unexpected",
 		".app.exe.updater-0123456789abcdef01234567.tmp": "new",
 		".app.exe.updater-0123456789abcdef01234567.bak": "old",
 	} {
