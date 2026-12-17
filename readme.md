@@ -120,7 +120,7 @@ go vet ./...
 go build -trimpath -o dist/updater3000 ./cmd/updater3000
 ```
 
-Jenkins is the CI system of record. Pull requests run Linux analysis and executable builds, native macOS tests and executable builds, and native Windows tests and executable builds. All three builds use `CGO_ENABLED=0`.
+GitHub Actions is the CI system of record. Pull requests run Linux quality analysis and race-enabled tests, plus native tests and executable builds on Windows, Linux, and macOS with `CGO_ENABLED=0`. Scheduled security workflows run govulncheck, gitleaks, and CodeQL. See [docs/ci/github-actions.md](docs/ci/github-actions.md).
 
 ## Current boundaries
 
