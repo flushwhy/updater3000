@@ -18,7 +18,7 @@ import (
 
 const (
 	maxTrustedRootSize    = 512 * 1024
-	defaultHTTPTimeout   = 30 * time.Second
+	defaultHTTPTimeout    = 30 * time.Second
 	defaultMaxTargetSize = 512 * 1024 * 1024
 )
 
