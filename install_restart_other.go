@@ -4,6 +4,6 @@ package updater
 
 import "errors"
 
-func scheduleInstallAfterExit(string, string, string, []byte, int) error {
+func scheduleInstallAfterExit(string, string, string, []byte, int, string) error {
 	return errors.New("install-after-exit is currently supported only on Windows")
 }

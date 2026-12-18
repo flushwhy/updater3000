@@ -245,7 +245,7 @@ func TestApplyStagedTargetVerifiesAndInstalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256(payload)
-	if err := ApplyStagedTarget(dir, "app.exe", stage, hex.EncodeToString(digest[:])); err != nil {
+	if err := ApplyStagedTarget(dir, "app.exe", stage, hex.EncodeToString(digest[:]), t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(filepath.Join(dir, "app.exe"))
@@ -270,7 +270,7 @@ func TestApplyStagedTargetRejectsChangedPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256([]byte("original"))
-	if err := ApplyStagedTarget(dir, "app.exe", stage, hex.EncodeToString(digest[:])); err == nil {
+	if err := ApplyStagedTarget(dir, "app.exe", stage, hex.EncodeToString(digest[:]), t.TempDir()); err == nil {
 		t.Fatal("expected modified staged payload to be rejected")
 	}
 	got, err := os.ReadFile(filepath.Join(dir, "app.exe"))
@@ -326,5 +326,29 @@ func TestRecoverMissingPreviousFileFailsClosed(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, journal)); err != nil {
 		t.Fatalf("journal should remain for manual recovery: %v", err)
+	}
+}
+func TestRecoverRemovesOrphanedRestartStagingFiles(t *testing.T) {
+	dir := t.TempDir()
+	orphan := ".app.exe.updater-restart-0123456789abcdef01234567.tmp"
+	keep := "unrelated.txt"
+	for name, data := range map[string]string{orphan: "staged", keep: "keep"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if err := recoverTransactions(root, ".", "app.exe"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, orphan)); !os.IsNotExist(err) {
+		t.Fatalf("orphaned restart staging file remains: %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, keep)); err != nil || string(got) != "keep" {
+		t.Fatalf("unrelated file changed: %q, %v", got, err)
 	}
 }

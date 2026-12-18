@@ -1,11 +1,36 @@
 package main
 
 import (
+	"bytes"
+	"os"
 	"strings"
 	"testing"
 
 	updater "github.com/flushwhy/updater3000"
 )
+
+func TestRunVersion(t *testing.T) {
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+	code := run([]string{"version"})
+	_ = w.Close()
+	os.Stdout = old
+	if code != 0 {
+		t.Fatalf("run(version) = %d, want 0", code)
+	}
+	var buf bytes.Buffer
+	if _, err := buf.ReadFrom(r); err != nil {
+		t.Fatal(err)
+	}
+	_ = r.Close()
+	if got := buf.String(); got != version+"\n" {
+		t.Fatalf("version output = %q", got)
+	}
+}
 
 func TestValidateRequestRequiresExactlyOneTargetSelector(t *testing.T) {
 	base := request{

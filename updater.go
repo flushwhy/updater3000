@@ -42,6 +42,7 @@ type Client struct {
 	refreshAttempted bool
 	refreshSucceeded bool
 	maxTargetSize    int64
+	stateDir         string
 }
 
 // New creates a client using a pinned initial TUF root.
@@ -118,7 +119,7 @@ func newClient(config Config, transport http.RoundTripper) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("initialize TUF client: %w", err)
 	}
-	return &Client{client: tufClient, maxTargetSize: maxTargetSize}, nil
+	return &Client{client: tufClient, maxTargetSize: maxTargetSize, stateDir: stateDir}, nil
 }
 
 // Refresh updates trusted TUF metadata. The go-tuf client permits one refresh
@@ -205,5 +206,8 @@ func ensurePrivateDir(dir string) error {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	return os.Chmod(dir, 0700)
+	if err := os.Chmod(dir, 0700); err != nil {
+		return err
+	}
+	return enforcePrivateDirACL(dir)
 }

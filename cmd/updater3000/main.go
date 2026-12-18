@@ -19,6 +19,8 @@ const (
 	maxTrustedRootSize = 512 * 1024
 )
 
+var version = "dev"
+
 type request struct {
 	MetadataURL      string               `json:"metadata_url"`
 	TargetsURL       string               `json:"targets_url"`
@@ -42,6 +44,11 @@ func run(args []string) int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
+		return 0
+	}
+
+	if len(args) > 0 && (args[0] == "version" || args[0] == "--version") {
+		fmt.Println(version)
 		return 0
 	}
 
