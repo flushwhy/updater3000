@@ -12,8 +12,6 @@ import (
 )
 
 func (c *Client) InstallTarget(targetName, installRoot, destination string) error {
-	c.installMu.Lock()
-	defer c.installMu.Unlock()
 	if err := validateDestination(destination); err != nil {
 		return err
 	}
@@ -21,10 +19,14 @@ func (c *Client) InstallTarget(targetName, installRoot, destination string) erro
 	if err != nil {
 		return err
 	}
-	if err := installVerifiedFile(installRoot, destination, data); err != nil {
-		return fmt.Errorf("install %q: %w", destination, err)
-	}
-	return nil
+	return withInstallLock(c.stateDir, destination, func() error {
+		c.installMu.Lock()
+		defer c.installMu.Unlock()
+		if err := installVerifiedFile(installRoot, destination, data); err != nil {
+			return fmt.Errorf("install %q: %w", destination, err)
+		}
+		return nil
+	})
 }
 
 func installVerifiedFile(installRoot, destination string, data []byte) error {

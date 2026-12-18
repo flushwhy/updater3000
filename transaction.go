@@ -47,13 +47,24 @@ func recoverTransactions(root *os.Root, parent, destination string) error {
 		return err
 	}
 	prefix := "." + destination + ".updater-"
+	restartPrefix := "." + destination + ".updater-restart-"
 	for _, entry := range entries {
 		name := entry.Name()
-		if entry.IsDir() || !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".txn") {
+		if entry.IsDir() {
+			continue
+		}
+		if strings.HasPrefix(name, restartPrefix) && strings.HasSuffix(name, ".tmp") {
+			// Recovery holds the per-destination lock; ignore in-use errors so an active helper keeps its file.
+			if err := removeIfNotInUse(root, path.Join(parent, name)); err != nil {
+				return fmt.Errorf("remove orphaned restart staging file %s: %w", name, err)
+			}
+			continue
+		}
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".txn") {
 			continue
 		}
 		if err := recoverTransaction(root, parent, name, destination); err != nil {
-			return fmt.Errorf("%s: %w", name, err)
+			return fmt.Errorf("%s (journal %s): %w", name, path.Join(parent, name), err)
 		}
 	}
 	return nil
@@ -104,7 +115,7 @@ func recoverTransaction(root *os.Root, parent, journal, destination string) erro
 	switch {
 	case stageExists && backupExists:
 		if destExists {
-			return errors.New("ambiguous transaction: destination and backup both exist")
+			return fmt.Errorf("ambiguous transaction: destination and backup both exist; remove journal %s after confirming which copy is correct", path.Join(parent, journal))
 		}
 		if err := root.Rename(backupPath, destPath); err != nil {
 			return fmt.Errorf("restore previous file: %w", err)

@@ -19,8 +19,6 @@ func (c *Client) InstallTargetAfterExit(targetName, installRoot, destination, he
 // InstallTargetAfterProcessExit stages a verified target and starts this updater
 // executable in helper mode after parentPID exits.
 func (c *Client) InstallTargetAfterProcessExit(targetName, installRoot, destination, helperPath string, parentPID int) error {
-	c.installMu.Lock()
-	defer c.installMu.Unlock()
 	if parentPID <= 0 {
 		return errors.New("parent process ID must be positive")
 	}
@@ -31,11 +29,24 @@ func (c *Client) InstallTargetAfterProcessExit(targetName, installRoot, destinat
 	if err != nil {
 		return err
 	}
-	return scheduleInstallAfterExit(installRoot, destination, helperPath, data, parentPID)
+	return withInstallLock(c.stateDir, destination, func() error {
+		c.installMu.Lock()
+		defer c.installMu.Unlock()
+		return scheduleInstallAfterExit(installRoot, destination, helperPath, data, parentPID, c.stateDir)
+	})
 }
 
 // ApplyStagedTarget is the helper's final verification and installation entry point.
-func ApplyStagedTarget(installRoot, destination, stagedPath, expectedSHA256 string) error {
+func ApplyStagedTarget(installRoot, destination, stagedPath, expectedSHA256, stateDir string) error {
+	if err := validateDestination(destination); err != nil {
+		return err
+	}
+	return withInstallLock(stateDir, destination, func() error {
+		return applyStagedTargetLocked(installRoot, destination, stagedPath, expectedSHA256)
+	})
+}
+
+func applyStagedTargetLocked(installRoot, destination, stagedPath, expectedSHA256 string) error {
 	if err := validateDestination(destination); err != nil {
 		return err
 	}
@@ -60,6 +71,7 @@ func ApplyStagedTarget(installRoot, destination, stagedPath, expectedSHA256 stri
 		return fmt.Errorf("inspect staged target: %w", err)
 	}
 	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > defaultMaxTargetSize {
+		_ = root.Remove(stagedPath)
 		return errors.New("staged target has an invalid file type or size")
 	}
 	file, err := root.Open(stagedPath)
@@ -75,16 +87,18 @@ func ApplyStagedTarget(installRoot, destination, stagedPath, expectedSHA256 stri
 		return closeErr
 	}
 	if len(data) == 0 || int64(len(data)) > defaultMaxTargetSize {
+		_ = root.Remove(stagedPath)
 		return errors.New("staged target exceeds size limit")
 	}
 	actual := sha256.Sum256(data)
 	if subtle.ConstantTimeCompare(actual[:], expected) != 1 {
+		_ = root.Remove(stagedPath)
 		return errors.New("staged target digest does not match")
 	}
 	if err := installVerifiedFile(installRoot, destination, data); err != nil {
 		return err
 	}
-	if err := root.Remove(stagedPath); err != nil {
+	if err := root.Remove(stagedPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove helper staging file: %w", err)
 	}
 	return nil

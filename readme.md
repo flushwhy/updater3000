@@ -65,7 +65,7 @@ The host launches updater3000 and supplies its own process ID:
 }
 ```
 
-updater3000 verifies and stages the target, then starts a second instance of itself in private helper mode. That helper waits for `wait_pid` to exit, rechecks the staged SHA-256 digest, and performs the journaled replacement. The host should launch updater3000 and then exit. The helper does not automatically restart the application.
+updater3000 verifies and stages the target, then starts a second instance of itself in private helper mode. That helper waits for the host process handle (derived from `wait_pid`), rechecks the staged SHA-256 digest, and performs the journaled replacement. The host should launch updater3000 and then exit. The helper does not automatically restart the application.
 
 On Linux and macOS, close the application before asking updater3000 to replace its executable. `install_after_exit` is currently Windows-only.
 
@@ -110,6 +110,8 @@ func main() {
 
 A client instance performs one metadata refresh. Create a new client for a later update check, using the application's provisioned initial root and the same private state directory.
 
+Only one updater may install a given destination at a time. Each install takes an OS-level lock in `state_dir/locks`; concurrent attempts fail with `install already in progress for destination` instead of risking an ambiguous journal. If an ambiguous journal still occurs, the error names the exact journal file to inspect and remove. On Windows, `state_dir` also receives an owner-only DACL; ACL failures fail closed rather than leaving a shared state directory.
+
 ## Build and test
 
 Requires Go 1.25.0. No C toolchain or CGO is needed.
@@ -119,6 +121,8 @@ go test ./...
 go vet ./...
 go build -trimpath -o dist/updater3000 ./cmd/updater3000
 ```
+
+`updater3000 version` prints the embedded build version (`dev` unless injected with `-ldflags "-X main.version=<version>"`).
 
 GitHub Actions is the CI system of record. Pull requests run Linux quality analysis and race-enabled tests, plus native tests and executable builds on Windows, Linux, and macOS with `CGO_ENABLED=0`. Scheduled security workflows run govulncheck, gitleaks, and CodeQL. See [docs/ci/github-actions.md](docs/ci/github-actions.md).
 

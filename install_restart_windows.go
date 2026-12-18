@@ -14,7 +14,9 @@ import (
 	"syscall"
 )
 
-func scheduleInstallAfterExit(installRoot, destination, helperPath string, data []byte, parentPID int) error {
+const processSYNCHRONIZE = 0x00100000
+
+func scheduleInstallAfterExit(installRoot, destination, helperPath string, data []byte, parentPID int, stateDir string) error {
 	rootPath, err := filepath.Abs(installRoot)
 	if err != nil {
 		return fmt.Errorf("resolve installation root: %w", err)
@@ -68,40 +70,68 @@ func scheduleInstallAfterExit(installRoot, destination, helperPath string, data 
 		return closeErr
 	}
 
+	parentHandle, err := openInheritableProcessHandle(uint32(parentPID))
+	if err != nil {
+		_ = root.Remove(stage)
+		return fmt.Errorf("open parent process handle: %w", err)
+	}
+
 	digest := sha256.Sum256(data)
-	command := exec.Command(helper, "--apply", strconv.Itoa(parentPID), rootPath, destination, stage, hex.EncodeToString(digest[:]))
-	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	command := exec.Command(helper, "--apply", strconv.FormatUint(uint64(parentHandle), 10), rootPath, destination, stage, hex.EncodeToString(digest[:]), stateDir)
+	command.SysProcAttr = &syscall.SysProcAttr{
+		HideWindow:                 true,
+		CreationFlags:              0x08000000,
+		AdditionalInheritedHandles: []syscall.Handle{parentHandle},
+	}
 	if err := command.Start(); err != nil {
+		_ = syscall.CloseHandle(parentHandle)
 		_ = root.Remove(stage)
 		return fmt.Errorf("start updater helper: %w", err)
 	}
+	_ = syscall.CloseHandle(parentHandle)
 	_ = command.Process.Release()
 	return nil
 }
 
-// RunWindowsInstallHelper waits for the host application and applies its staged update.
-func RunWindowsInstallHelper(args []string) error {
-	if len(args) != 6 || args[0] != "--apply" {
-		return fmt.Errorf("invalid internal helper invocation")
+func openInheritableProcessHandle(pid uint32) (syscall.Handle, error) {
+	self, err := syscall.GetCurrentProcess()
+	if err != nil {
+		return 0, err
 	}
-	pid, err := strconv.ParseUint(args[1], 10, 32)
-	if err != nil || pid == 0 {
-		return fmt.Errorf("invalid parent process ID")
+	src, err := syscall.OpenProcess(processSYNCHRONIZE, false, pid)
+	if err != nil {
+		return 0, err
 	}
-	if err := waitForProcess(uint32(pid)); err != nil {
-		return fmt.Errorf("wait for application exit: %w", err)
+	defer syscall.CloseHandle(src)
+	var dup syscall.Handle
+	if err := syscall.DuplicateHandle(self, src, self, &dup, processSYNCHRONIZE, true, 0); err != nil {
+		return 0, err
 	}
-	return ApplyStagedTarget(args[2], args[3], args[4], args[5])
+	return dup, nil
 }
 
-func waitForProcess(pid uint32) error {
-	handle, err := syscall.OpenProcess(0x00100000, false, pid)
-	if err != nil {
-		if err == syscall.Errno(87) {
-			return nil
-		}
+// RunWindowsInstallHelper waits for the host application and applies its staged update.
+func RunWindowsInstallHelper(args []string) error {
+	if len(args) != 7 || args[0] != "--apply" {
+		return fmt.Errorf("invalid internal helper invocation")
+	}
+	handleValue, err := strconv.ParseUint(args[1], 10, 64)
+	if err != nil || handleValue == 0 {
+		return fmt.Errorf("invalid parent process handle")
+	}
+	if err := validateDestination(args[3]); err != nil {
 		return err
 	}
+	handle := syscall.Handle(uintptr(handleValue))
+	return withInstallLock(args[6], args[3], func() error {
+		if err := waitForProcessHandle(handle); err != nil {
+			return fmt.Errorf("wait for application exit: %w", err)
+		}
+		return applyStagedTargetLocked(args[2], args[3], args[4], args[5])
+	})
+}
+
+func waitForProcessHandle(handle syscall.Handle) error {
 	defer syscall.CloseHandle(handle)
 	result, err := syscall.WaitForSingleObject(handle, 0xffffffff)
 	if err != nil {
