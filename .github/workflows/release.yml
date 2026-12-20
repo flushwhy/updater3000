@@ -200,3 +200,16 @@ jobs:
           name: updater3000 ${{ github.ref_name }}
           generate_release_notes: true
           files: dist/*
+
+  append-release-sponsors:
+    name: Append public sponsors to release notes
+    needs: [publish]
+    if: success() && !contains(github.ref_name, 'rolling')
+    permissions:
+      contents: write
+    uses: flushwhy/flushwhy/.github/workflows/append-release-sponsors.yml@main
+    with:
+      tag: ${{ github.ref_name }}
+      repository: ${{ github.repository }}
+    secrets:
+      SPONSORS_TOKEN: ${{ secrets.SPONSORS_TOKEN }}
