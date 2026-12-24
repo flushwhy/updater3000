@@ -47,6 +47,7 @@ func TestWindowsHelperSubprocess(t *testing.T) {
 			os.Getenv("UPDATER_STAGED"),
 			os.Getenv("UPDATER_DIGEST"),
 			os.Getenv("UPDATER_STATE_DIR"),
+			os.Getenv("UPDATER_MAX_TARGET_SIZE"),
 		}
 		if err := RunWindowsInstallHelper(args); err != nil {
 			t.Fatal(err)
@@ -104,6 +105,7 @@ func TestWindowsHelperReplacesFileAfterLockingProcessExits(t *testing.T) {
 	defer syscall.CloseHandle(parentHandle)
 
 	helper := exec.Command(os.Args[0], "-test.run=^TestWindowsHelperSubprocess$")
+	stateDir := filepath.Join(t.TempDir(), "state")
 	helper.Env = append(os.Environ(),
 		"UPDATER_HELPER=1",
 		"UPDATER_PARENT_HANDLE="+strconv.FormatUint(uint64(parentHandle), 10),
@@ -111,14 +113,28 @@ func TestWindowsHelperReplacesFileAfterLockingProcessExits(t *testing.T) {
 		"UPDATER_DESTINATION="+destination,
 		"UPDATER_STAGED="+stage,
 		"UPDATER_DIGEST="+hex.EncodeToString(digest[:]),
-		"UPDATER_STATE_DIR="+filepath.Join(t.TempDir(), "state"),
+		"UPDATER_STATE_DIR="+stateDir,
+		"UPDATER_MAX_TARGET_SIZE="+strconv.FormatInt(defaultMaxTargetSize, 10),
 	)
 	helper.SysProcAttr = &syscall.SysProcAttr{AdditionalInheritedHandles: []syscall.Handle{parentHandle}}
-	if err := helper.Run(); err != nil {
-		t.Fatalf("restart helper failed: %v", err)
+	if err := helper.Start(); err != nil {
+		t.Fatalf("start restart helper: %v", err)
 	}
+	time.Sleep(100 * time.Millisecond)
+	lockPath, err := installLockPath(stateDir, root, destination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := acquireInstallLock(lockPath)
+	if err != nil {
+		t.Fatalf("helper held the install lock while waiting for its parent: %v", err)
+	}
+	releaseInstallLock(lock)
 	if err := holder.Wait(); err != nil {
 		t.Fatalf("lock-holder process failed: %v", err)
+	}
+	if err := helper.Wait(); err != nil {
+		t.Fatalf("restart helper failed: %v", err)
 	}
 
 	got, err := os.ReadFile(destPath)
@@ -226,6 +242,7 @@ func TestWindowsHelperReplacesMappedDLLAfterExit(t *testing.T) {
 		"UPDATER_STAGED="+stage,
 		"UPDATER_DIGEST="+hex.EncodeToString(digest[:]),
 		"UPDATER_STATE_DIR="+filepath.Join(t.TempDir(), "state"),
+		"UPDATER_MAX_TARGET_SIZE="+strconv.FormatInt(defaultMaxTargetSize, 10),
 	)
 	helper.SysProcAttr = &syscall.SysProcAttr{AdditionalInheritedHandles: []syscall.Handle{parentHandle}}
 	if err := helper.Start(); err != nil {

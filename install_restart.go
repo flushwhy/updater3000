@@ -29,10 +29,10 @@ func (c *Client) InstallTargetAfterProcessExit(targetName, installRoot, destinat
 	if err != nil {
 		return err
 	}
-	return withInstallLock(c.stateDir, destination, func() error {
+	return withInstallLock(c.stateDir, installRoot, destination, func() error {
 		c.installMu.Lock()
 		defer c.installMu.Unlock()
-		return scheduleInstallAfterExit(installRoot, destination, helperPath, data, parentPID, c.stateDir)
+		return scheduleInstallAfterExit(installRoot, destination, helperPath, data, parentPID, c.stateDir, c.maxTargetSize)
 	})
 }
 
@@ -41,12 +41,15 @@ func ApplyStagedTarget(installRoot, destination, stagedPath, expectedSHA256, sta
 	if err := validateDestination(destination); err != nil {
 		return err
 	}
-	return withInstallLock(stateDir, destination, func() error {
-		return applyStagedTargetLocked(installRoot, destination, stagedPath, expectedSHA256)
+	return withInstallLock(stateDir, installRoot, destination, func() error {
+		return applyStagedTargetLocked(installRoot, destination, stagedPath, expectedSHA256, defaultMaxTargetSize)
 	})
 }
 
-func applyStagedTargetLocked(installRoot, destination, stagedPath, expectedSHA256 string) error {
+func applyStagedTargetLocked(installRoot, destination, stagedPath, expectedSHA256 string, maxTargetSize int64) error {
+	if maxTargetSize <= 0 {
+		maxTargetSize = defaultMaxTargetSize
+	}
 	if err := validateDestination(destination); err != nil {
 		return err
 	}
@@ -70,7 +73,7 @@ func applyStagedTargetLocked(installRoot, destination, stagedPath, expectedSHA25
 	if err != nil {
 		return fmt.Errorf("inspect staged target: %w", err)
 	}
-	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > defaultMaxTargetSize {
+	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxTargetSize {
 		_ = root.Remove(stagedPath)
 		return errors.New("staged target has an invalid file type or size")
 	}
@@ -78,7 +81,7 @@ func applyStagedTargetLocked(installRoot, destination, stagedPath, expectedSHA25
 	if err != nil {
 		return err
 	}
-	data, readErr := io.ReadAll(io.LimitReader(file, defaultMaxTargetSize+1))
+	data, readErr := io.ReadAll(io.LimitReader(file, maxTargetSize+1))
 	closeErr := file.Close()
 	if readErr != nil {
 		return readErr
@@ -86,7 +89,7 @@ func applyStagedTargetLocked(installRoot, destination, stagedPath, expectedSHA25
 	if closeErr != nil {
 		return closeErr
 	}
-	if len(data) == 0 || int64(len(data)) > defaultMaxTargetSize {
+	if len(data) == 0 || int64(len(data)) > maxTargetSize {
 		_ = root.Remove(stagedPath)
 		return errors.New("staged target exceeds size limit")
 	}

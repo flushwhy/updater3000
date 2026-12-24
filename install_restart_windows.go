@@ -16,7 +16,7 @@ import (
 
 const processSYNCHRONIZE = 0x00100000
 
-func scheduleInstallAfterExit(installRoot, destination, helperPath string, data []byte, parentPID int, stateDir string) error {
+func scheduleInstallAfterExit(installRoot, destination, helperPath string, data []byte, parentPID int, stateDir string, maxTargetSize int64) error {
 	rootPath, err := filepath.Abs(installRoot)
 	if err != nil {
 		return fmt.Errorf("resolve installation root: %w", err)
@@ -77,7 +77,7 @@ func scheduleInstallAfterExit(installRoot, destination, helperPath string, data 
 	}
 
 	digest := sha256.Sum256(data)
-	command := exec.Command(helper, "--apply", strconv.FormatUint(uint64(parentHandle), 10), rootPath, destination, stage, hex.EncodeToString(digest[:]), stateDir)
+	command := exec.Command(helper, "--apply", strconv.FormatUint(uint64(parentHandle), 10), rootPath, destination, stage, hex.EncodeToString(digest[:]), stateDir, strconv.FormatInt(maxTargetSize, 10))
 	command.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:                 true,
 		CreationFlags:              0x08000000,
@@ -112,7 +112,7 @@ func openInheritableProcessHandle(pid uint32) (syscall.Handle, error) {
 
 // RunWindowsInstallHelper waits for the host application and applies its staged update.
 func RunWindowsInstallHelper(args []string) error {
-	if len(args) != 7 || args[0] != "--apply" {
+	if len(args) != 8 || args[0] != "--apply" {
 		return fmt.Errorf("invalid internal helper invocation")
 	}
 	handleValue, err := strconv.ParseUint(args[1], 10, 64)
@@ -122,12 +122,16 @@ func RunWindowsInstallHelper(args []string) error {
 	if err := validateDestination(args[3]); err != nil {
 		return err
 	}
+	maxTargetSize, err := strconv.ParseInt(args[7], 10, 64)
+	if err != nil || maxTargetSize <= 0 {
+		return fmt.Errorf("invalid staged target size limit")
+	}
 	handle := syscall.Handle(uintptr(handleValue))
-	return withInstallLock(args[6], args[3], func() error {
-		if err := waitForProcessHandle(handle); err != nil {
-			return fmt.Errorf("wait for application exit: %w", err)
-		}
-		return applyStagedTargetLocked(args[2], args[3], args[4], args[5])
+	if err := waitForProcessHandle(handle); err != nil {
+		return fmt.Errorf("wait for application exit: %w", err)
+	}
+	return withInstallLock(args[6], args[2], args[3], func() error {
+		return applyStagedTargetLocked(args[2], args[3], args[4], args[5], maxTargetSize)
 	})
 }
 

@@ -19,7 +19,7 @@ func (c *Client) InstallTarget(targetName, installRoot, destination string) erro
 	if err != nil {
 		return err
 	}
-	return withInstallLock(c.stateDir, destination, func() error {
+	return withInstallLock(c.stateDir, installRoot, destination, func() error {
 		c.installMu.Lock()
 		defer c.installMu.Unlock()
 		if err := installVerifiedFile(installRoot, destination, data); err != nil {

@@ -3,6 +3,7 @@ package updater
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -98,9 +99,19 @@ func newClient(config Config, transport http.RoundTripper) (*Client, error) {
 	if timeout <= 0 {
 		timeout = defaultHTTPTimeout
 	}
+	if transport == nil {
+		base := http.DefaultTransport.(*http.Transport).Clone()
+		base.DialContext = (&net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}).DialContext
+		base.TLSHandshakeTimeout = timeout
+		base.ResponseHeaderTimeout = timeout
+		transport = base
+	}
 	httpClient := &http.Client{
-		Timeout:   timeout,
-		Transport: transport,
+		Transport: &timeoutRoundTripper{
+			base:          transport,
+			headerTimeout: timeout,
+			bodyTimeout:   timeout,
+		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 5 {
 				return errors.New("too many redirects")
