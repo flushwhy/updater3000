@@ -82,9 +82,9 @@ func installFromConfig(filename string) error {
 	if err != nil {
 		return fmt.Errorf("resolve config path: %w", err)
 	}
-	file, err := os.Open(configPath)
+	file, err := openRegularFile(configPath, "config")
 	if err != nil {
-		return fmt.Errorf("open config: %w", err)
+		return err
 	}
 	defer file.Close()
 
@@ -120,9 +120,9 @@ func installFromConfig(filename string) error {
 		return filepath.Join(base, value)
 	}
 
-	rootFile, err := os.Open(resolve(req.TrustedRoot))
+	rootFile, err := openRegularFile(resolve(req.TrustedRoot), "trusted root")
 	if err != nil {
-		return fmt.Errorf("open trusted root: %w", err)
+		return err
 	}
 	root, readErr := io.ReadAll(io.LimitReader(rootFile, maxTrustedRootSize+1))
 	closeErr := rootFile.Close()

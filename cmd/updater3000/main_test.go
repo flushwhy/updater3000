@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -72,5 +73,36 @@ func TestValidateRequestRequiresCompleteTargetQuery(t *testing.T) {
 	err := validateRequest(req)
 	if err == nil || !strings.Contains(err.Error(), "target_query requires") {
 		t.Fatalf("unexpected validation error: %v", err)
+	}
+}
+
+func TestRequireRegularFileRejectsPipe(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+
+	for _, name := range []string{"config", "trusted root"} {
+		if err := requireRegularFile(reader, name); err == nil {
+			t.Errorf("pipe was accepted as a %s file", name)
+		}
+	}
+}
+
+func TestRequireRegularFileAcceptsRegularFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "trusted-root.json")
+	if err := os.WriteFile(path, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+
+	if err := requireRegularFile(file, "trusted root"); err != nil {
+		t.Fatalf("regular file rejected: %v", err)
 	}
 }

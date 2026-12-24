@@ -13,14 +13,22 @@ import (
 
 var errInstallInProgress = errors.New("install already in progress for destination")
 
-func installLockPath(stateDir, destination string) (string, error) {
+func installLockPath(stateDir, installRoot, destination string) (string, error) {
 	if strings.TrimSpace(stateDir) == "" {
 		return "", errors.New("state directory is required for install locking")
 	}
-	sum := sha256.Sum256([]byte(destination))
+	root, err := filepath.Abs(installRoot)
+	if err != nil {
+		return "", fmt.Errorf("resolve installation root for lock: %w", err)
+	}
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		root = resolved
+	}
+	key := root + "\x00" + destination
+	sum := sha256.Sum256([]byte(key))
 	name := hex.EncodeToString(sum[:8]) + "-" + sanitizeLockName(destination)
 	dir := filepath.Join(stateDir, "locks")
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := ensurePrivateDir(dir); err != nil {
 		return "", fmt.Errorf("create install lock directory: %w", err)
 	}
 	return filepath.Join(dir, name+".lock"), nil
@@ -46,8 +54,8 @@ func sanitizeLockName(name string) string {
 	return s
 }
 
-func withInstallLock(stateDir, destination string, fn func() error) error {
-	lockPath, err := installLockPath(stateDir, destination)
+func withInstallLock(stateDir, installRoot, destination string, fn func() error) error {
+	lockPath, err := installLockPath(stateDir, installRoot, destination)
 	if err != nil {
 		return err
 	}

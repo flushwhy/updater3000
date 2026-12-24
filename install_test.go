@@ -352,3 +352,22 @@ func TestRecoverRemovesOrphanedRestartStagingFiles(t *testing.T) {
 		t.Fatalf("unrelated file changed: %q, %v", got, err)
 	}
 }
+
+func TestApplyStagedTargetUsesConfiguredSizeLimit(t *testing.T) {
+	dir := t.TempDir()
+	payload := []byte("payload larger than configured limit")
+	stage := ".app.exe.updater-restart-0123456789abcdef01234567.tmp"
+	if err := os.WriteFile(filepath.Join(dir, stage), payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256(payload)
+	err := withInstallLock(t.TempDir(), dir, "app.exe", func() error {
+		return applyStagedTargetLocked(dir, "app.exe", stage, hex.EncodeToString(digest[:]), int64(len(payload)-1))
+	})
+	if err == nil {
+		t.Fatal("staged payload larger than configured limit was accepted")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "app.exe")); !os.IsNotExist(err) {
+		t.Fatalf("oversized payload was installed: %v", err)
+	}
+}
