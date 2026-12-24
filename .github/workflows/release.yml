@@ -159,6 +159,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Download all release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -193,6 +195,13 @@ jobs:
           test -s dist/SHA256SUMS
           test -s dist/manifest.json
 
+      - name: Attest release checksums and manifest
+        uses: actions/attest-build-provenance@520d128f165991a6c774bcb264f323e3d70747f4
+        with:
+          subject-path: |
+            dist/SHA256SUMS
+            dist/manifest.json
+
       - name: Publish release assets
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
         with:
@@ -207,7 +216,8 @@ jobs:
     if: success() && !contains(github.ref_name, 'rolling')
     permissions:
       contents: write
-    uses: flushwhy/flushwhy/.github/workflows/append-release-sponsors.yml@main
+    # Pinned to the 2026-12-21 main commit (ff9049855c18).
+    uses: flushwhy/flushwhy/.github/workflows/append-release-sponsors.yml@ff9049855c187c2157df48e9e3ee1e159ce5bc87
     with:
       tag: ${{ github.ref_name }}
       repository: ${{ github.repository }}
