@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/flushwhy/updater3000/compare/v1.0.0...v1.0.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* harden install staging, locking, and Windows handoff ([#38](https://github.com/flushwhy/updater3000/issues/38)) ([8f16286](https://github.com/flushwhy/updater3000/commit/8f16286481e429ef05ea7591847b803c2e661d85))
+* **security:** harden release and install flows ([#42](https://github.com/flushwhy/updater3000/issues/42)) ([4e51980](https://github.com/flushwhy/updater3000/commit/4e51980b922a3cba04344e29b009bb66b1a7147b))
+
 ## 1.0.0 (2026-12-17)
 
 
